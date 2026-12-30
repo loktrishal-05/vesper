@@ -52,6 +52,8 @@ The local installer is **not code-signed**: Windows can display an unknown-publi
 
 **Source history:** the [upstream Opensky project](https://github.com/saadkamal/opensky) continues separately. Upstream links are attribution and reference documentation, not claims that their builds are private or carry these changes.
 
+`Upstream v0.9.11 · [SHA256SUMS](https://github.com/saadkamal/opensky/releases/download/v0.9.11/SHA256SUMS) · [Windows installer](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-win-x64-Setup.exe) · [macOS arm64](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-mac-arm64.dmg) · [macOS arm64 ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-mac-arm64.zip) · [Windows x64 ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-win-x64.zip) · [Linux AppImage](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-linux-x64.AppImage) · [Linux tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-linux-x64.tar.gz)`
+
 **Updating from 0.8.0 or earlier?** Your AI, keys and settings stay. The app looks different and setup is new, so you may want to run **Settings → More → Set up again**. Leave Smart App Control enabled on Windows.
 
 **Try it without an account or API key.** When setup asks you to choose an AI, press **Decide later** and finish. Type `label Hello` in the bar and press Enter. A label appears on your screen. Next, type `open downloads` to open your Downloads folder. Both commands run on your computer.
