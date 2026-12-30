@@ -106,7 +106,7 @@ class Setup {
       fullscreenable: false,
       hasShadow: mac,
       show: false,
-      title: "Brassline",
+      title: "Vesper",
       webPreferences: {
         preload: path.join(__dirname, "setup-preload.js"),
         sandbox: true,

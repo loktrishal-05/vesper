@@ -219,7 +219,7 @@ The order matters. Voice comes before the AI, because hearing it work is the mom
 </tr>
 </table>
 
-**Code and tests.** [setup-window.js](app/setup-window.js) owns the windows, [setup.js](app/setup.js) draws each step, and [coach.js](app/coach.js) guides the practice. Brassline’s graphite setup, progress scale and porcelain Ready screen are styled in [setup.css](app/setup.css). [examples.js](app/examples.js) draws the sample interactions. Tests: [setup](test/setup.test.js), [setup window](test/setup-window.test.js), [onboarding](test/onboarding.test.js).
+**Code and tests.** [setup-window.js](app/setup-window.js) owns the windows, [setup.js](app/setup.js) draws each step, and [coach.js](app/coach.js) guides the practice. Vesper’s cinematic welcome, progress scale and silver Ready screen are styled in [setup.css](app/setup.css). [examples.js](app/examples.js) draws the sample interactions. Tests: [setup](test/setup.test.js), [setup window](test/setup-window.test.js), [onboarding](test/onboarding.test.js).
 
 ## Your AI
 
@@ -495,7 +495,7 @@ Opensky understands many short requests by itself. They run at once, don’t nee
 | Rule | What must stay true |
 | --- | --- |
 | **CMD-1** | The whole sentence has to match. “Scroll down and then send it” isn’t a built-in command, so it goes to your AI in one piece. When Gemini Live has heard exactly “open a new tab” before the first action, it can send only the open-tab shortcut, once. The transcript alone sends no keys and the usual reviews still apply. |
-| **CMD-2** | “Hey Brassline”, the old “Hey Opensky” prefix, “can you” and “please” are fine, but not needed. The prefix doesn’t turn on the microphone. |
+| **CMD-2** | “Hey Vesper”, the old “Hey Opensky” prefix, “can you” and “please” are fine, but not needed. The prefix doesn’t turn on the microphone. |
 | **CMD-3** | Built-in commands that you say or type run without a question, because you asked for exactly that. |
 | **CMD-4** | What comes after `type` is typed as it is, even if it looks like a command. |
 | **CMD-5** | “A little more” only works within 15 seconds of scrolling, and it scrolls the same way. |

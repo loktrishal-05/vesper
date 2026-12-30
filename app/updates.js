@@ -4,7 +4,7 @@ const { translate } = require("./i18n");
 // Builds without a private fork origin keep the history of the public source
 // separate. The public binaries are not signed by this build and are not an
 // automatic update route for it.
-const repository = "loktrishal-05/opensky";
+const repository = "loktrishal-05/vesper";
 const github = "https://github.com/" + repository + "/releases";
 const catalog =
   "https://api.github.com/repos/" + repository + "/releases?per_page=30";

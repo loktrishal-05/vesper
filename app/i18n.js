@@ -2850,7 +2850,7 @@ function translate(locale, text, values = {}) {
   const message =
     messages && Object.hasOwn(messages, text) ? messages[text] : text;
   return message
-    .replaceAll("Opensky", "Brassline")
+    .replaceAll("Opensky", "Vesper")
     .replace(/\{([a-z]+)\}/g, (token, key) =>
       Object.hasOwn(values, key) ? String(values[key]) : token,
     );

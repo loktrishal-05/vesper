@@ -245,7 +245,7 @@ test("translated READMEs keep installation, provider and support details current
     );
   const expected = downloads(
     // The translated guides document upstream, whose downloads are separate
-    // from the private Brassline README and its build instructions.
+    // from the private Vesper README and its build instructions.
     readFileSync(join(root, "es.md"), "utf8"),
   );
   assert.ok(expected.size > 0);

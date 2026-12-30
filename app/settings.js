@@ -740,7 +740,7 @@ const pages = {
   },
   updates() {
     return [
-      row("Brassline " + prefs.version, prefs.updateProgress, ""),
+      row("Vesper " + prefs.version, prefs.updateProgress, ""),
       prefs.packaged &&
         toggles(
           tr(prefs.updatesItself ? "Update automatically" : "Check every day"),

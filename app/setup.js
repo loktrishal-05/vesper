@@ -119,6 +119,7 @@ function go(next, problem = "") {
   step = next;
   if (next !== "access" || problem) accessChecked = false;
   $("win").classList.toggle("bright", next === "ready");
+  $("win").classList.toggle("welcome", next === "welcome");
   rail();
   sky.send("step", next);
   screens[next]();

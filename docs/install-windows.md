@@ -1,15 +1,15 @@
-# Install Brassline on Windows
+# Install Vesper on Windows
 
-This guide is for the **private `loktrishal-05/opensky` fork**. It is not a signed release and it does not auto-update. An installed copy can only be recommended after its installer has been built, reviewed, and its hash checked. Today the upstream `.exe` is not that installer.
+This guide is for the **private `loktrishal-05/vesper` fork**. It is not a signed release and it does not auto-update. An installed copy can only be recommended after its installer has been built, reviewed, and its hash checked. Today the upstream `.exe` is not that installer.
 
-Brassline is the product name in the app. The installer, Start menu shortcut and saved profile still use the legacy Opensky identifiers.
+Vesper is the product name in the app and the Windows Start menu shortcut. Installer filenames, the executable path and the saved profile still use legacy Opensky identifiers.
 
 ## Before you begin
 
 - Use a Windows x64 computer with an interactive desktop.
 - Sign in to GitHub as the owner of this private repository. Never post a GitHub token, provider key, screen recording, or a filled-in preferences file in an issue or a shared screenshot.
 - Use a disposable checkout when trying source, and review the native helpers and the build before you have them act on your desktop.
-- Brassline uses the original Opensky package identifiers and preference directory. Installing it at the default location can replace an existing Opensky installation and reuse its settings. Use an isolated Windows profile or test machine if you need independent copies.
+- Vesper uses the original Opensky package identifiers and preference directory. Installing it at the default location can replace an existing Opensky installation and reuse its settings. Use an isolated Windows profile or test machine if you need independent copies.
 
 ## Option A: an installer from a private release
 
@@ -26,14 +26,14 @@ Brassline is the product name in the app. The installer, Start menu shortcut and
 
 ## Option B: build the full Windows package locally
 
-Opensky's packaged voice and model functionality uses two compiled local helpers and a small Windows control helper. This needs a compiler and more setup than running from source. These steps are **not yet verified for this build**.
+Vesper packages a speech server, a local model server and a Windows control helper. Building them requires a C++ toolchain. These steps are **not yet verified for this build**.
 
 1. Install **Node.js 24 (x64)**, **Git**, a normal **Visual Studio Build Tools** installation with the **Desktop development with C++** workload and CMake, and a Windows SDK. Keep the compiler in a temporary location if you're only packaging; do not add a Visual Studio instance to a normal desktop just to test this fork.
-2. Sign into the private repository with `gh auth login`, then clone it to a disposable folder. Run the lockfile and installation checks from the checkout:
+2. Sign in to GitHub with an account that can access the private repository, then clone it to a disposable folder. Run the lockfile and installation checks from the checkout:
 
    ```powershell
-   git clone https://github.com/loktrishal-05/opensky.git
-   Set-Location .\opensky
+   git clone https://github.com/loktrishal-05/vesper.git
+   Set-Location .\vesper
    node scripts/check-lockfile.js
    npm ci --ignore-scripts
    npm run check
@@ -65,8 +65,8 @@ The installer can run **without Git, npm, CMake or Build Tools** on a supported 
 
 ## Start and verify
 
-1. Open the new **Opensky** from the Start menu. In setup choose **Decide later** to test local commands first, or configure an AI in **Settings → Your AI**. The single-instance guard closes redundant launches and brings forward the existing instance.
-2. Check the shortcut shown under **Settings → Shortcut**. Hover over or Tab to the idle bar to reveal **Close** and Settings. Close hides the bar. **Stop** remains reachable during a task. **Quit Brassline** is in the tray/taskbar menu.
+1. Open **Vesper** from the Start menu. In setup choose **Decide later** to test local commands first, or configure an AI in **Settings → Your AI**. The single-instance guard closes redundant launches and brings forward the existing instance.
+2. Check the shortcut shown under **Settings → Shortcut**. Hover over or Tab to the idle bar to reveal **Close** and Settings. Close hides the bar. **Stop** remains reachable during a task. **Quit Vesper** is in the tray/taskbar menu.
 3. In **Settings → Ask before**, set the desired protection. Even **Never** skips only ordinary model approvals; numbered selections, sensitive workflow and browser steps still ask. Setup/OS prompts for microphone and screen capture are separate.
 4. Run **one harmless end-to-end request** on a disposable window; read the reply and inspect the result. This live path is **not yet verified** for the current private package. If it fails, don't claim the task succeeded or broaden permissions as a workaround.
 5. Use the tray’s quit command to stop the old app before launching the installed shortcut. Because the build keeps the original package and profile identifiers, the installer may replace an existing copy at the same location.

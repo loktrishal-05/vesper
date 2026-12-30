@@ -10,7 +10,7 @@ const { reportTask } = require("./report-task");
 const output = process.argv[2];
 const whisper = process.argv[3] && path.resolve(process.argv[3]);
 if (!output) throw Error("Supply an output directory.");
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), "brassline-demo-"));
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), "vesper-demo-"));
 app.setPath("userData", directory);
 app.commandLine.appendSwitch("force-device-scale-factor", "1");
 app.dock?.hide();
@@ -39,19 +39,19 @@ async function run() {
   try {
     const html = `<!doctype html><meta charset="utf-8">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-      <title>Brassline · Workflow demo</title>
+      <title>Vesper · Workflow demo</title>
       <style>
         * { box-sizing: border-box; }
-        html { background: #211b17; padding: 134px 80px 60px; }
+        html { background: #090f17; padding: 134px 80px 60px; }
         html::before, html::after { position: absolute; left: 80px; }
-        html::before { content: "BRASSLINE / WORKFLOW DEMO"; top: 45px; color: #f3ca8e; font: 650 16px system-ui; letter-spacing: .12em; }
-        html::after { content: attr(data-stage); top: 78px; color: #fff7e8; font: 500 24px system-ui; }
-        body { margin: 0; min-height: 270px; padding: 42px; color: #271c14; background: #f5e9d4; font: 22px/1.5 system-ui; }
+        html::before { content: "VESPER / WORKFLOW DEMO"; top: 45px; color: #a5e6f6; font: 650 16px system-ui; letter-spacing: .12em; }
+        html::after { content: attr(data-stage); top: 78px; color: #f4f9ff; font: 500 24px system-ui; }
+        body { margin: 0; min-height: 270px; padding: 42px; color: #081421; background: #dce8f1; font: 22px/1.5 system-ui; }
         h1 { font-size: 38px; margin: 0; }
         p { font-variant-numeric: tabular-nums; }
         label { display: inline-flex; align-items: center; gap: 10px; margin-right: 16px; }
-        input { accent-color: #8b522e; }
-        button { font: inherit; border: 0; padding: 10px 18px; background: #271c14; color: #fff7e8; }
+        input { accent-color: #285d82; }
+        button { font: inherit; border: 0; padding: 10px 18px; background: #17222f; color: #f4f9ff; }
         button:disabled { background: #26534b; }
       </style><body></body>`;
     await window.loadURL("data:text/html," + encodeURIComponent(html));

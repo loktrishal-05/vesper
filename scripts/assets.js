@@ -10,3 +10,14 @@ for (const [source, target, width] of [
   });
   fs.writeFileSync(target, svg.render().asPng());
 }
+const banner = "docs/vesper/hero.svg";
+const artwork = fs.readFileSync("assets/vesper-hero.jpg").toString("base64");
+const cover = new Resvg(
+  fs
+    .readFileSync(banner, "utf8")
+    .replace(
+      "../../assets/vesper-hero.jpg",
+      `data:image/jpeg;base64,${artwork}`,
+    ),
+);
+fs.writeFileSync("docs/vesper/banner.png", cover.render().asPng());

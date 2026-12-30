@@ -1964,7 +1964,7 @@ function stop(message = "") {
   voice = busy = holding = false;
   visibility?.cancelFocus?.();
   visibility?.restore(false);
-  presence?.setToolTip("Brassline");
+  presence?.setToolTip("Vesper");
   globalShortcut.unregister("Escape");
   ui("reset");
   if (blocked) {
@@ -2018,7 +2018,7 @@ function finish(message, kind = "done") {
   guard.reset(numbers.active, { keepWarm: true });
   restPointer();
   visibility?.restore();
-  presence?.setToolTip(voice ? listeningTip() : "Brassline");
+  presence?.setToolTip(voice ? listeningTip() : "Vesper");
   disarm();
   voiceHandoff = undefined;
   placed = undefined;
@@ -4233,7 +4233,7 @@ else
     // Keep the profile selected at launch, including disposable test
     // profiles, when setting the public app name.
     app.setPath("userData", app.getPath("userData"));
-    app.setName("Brassline");
+    app.setName("Vesper");
     startedAtLogin = login.launchedAtLogin();
     if (!waylandOnly) login.repair();
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());

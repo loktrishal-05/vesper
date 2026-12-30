@@ -75,7 +75,7 @@ Opens in `move`. Escape closes it. Only one is ever open. If it would leave the 
 
 A segmented meter that rises with the voice. It follows the real input level.
 
-104 by 26 when listening, 56 wide while waiting for an answer. The brass segments are centered vertically and remain visible at rest. Reduce Motion fixes their pattern while still letting the height follow the input level. It’s decorative to a screen reader, which hears “Listening”.
+104 by 26 when listening, 56 wide while waiting for an answer. Cyan segments are centered vertically and remain visible at rest. Reduce Motion fixes their pattern while still letting the height follow the input level. It’s decorative to a screen reader, which hears “Listening”.
 
 ## Approval
 
@@ -154,7 +154,7 @@ One thing to read, one thing to do. Content arrives in `arrive`, heading first. 
 
 `#sky` · see `welcome`, `ready`
 
-The graphite background uses shared surface tokens. A low-opacity Brassline mark sits in the upper-right corner. Ready switches the surface to porcelain.
+The welcome plate uses the cinematic lens artwork on the right and a dark scrim behind the copy on the left. The sample bar sits under the copy. Subsequent steps use shared blue-black surface tokens, and Ready switches to a light silver panel.
 
 The plate is static and decorative. The heading, guidance and focus order carry the interaction.
 
@@ -162,7 +162,7 @@ The plate is static and decorative. The heading, guidance and focus order carry 
 
 `#rail` · see `mic`
 
-Ticks down the left edge, one tall tick per step, with a brass needle indicating the current step. Decorative: a screen reader hears “Step 3 of 7” from the heading’s description.
+Ticks down the left edge after the welcome screen, one tall tick per step, with a silver needle indicating the current step. Decorative: a screen reader hears “Step 3 of 7” from the heading’s description.
 
 ## AI choice
 
@@ -180,7 +180,7 @@ One large card with the recommendation, 1.12 times as wide as the three beside i
 
 `.card` · see `access`, `local`
 
-Holds rows in setup. Corner `sheet`, 24 padding at the sides, graphite surface over the setup plate. Never put a card in a card.
+Holds rows in setup. Corner `sheet`, 24 padding at the sides, blue-black surface over the setup plate. Never put a card in a card.
 
 ## Key or address field
 

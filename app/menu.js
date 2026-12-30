@@ -10,7 +10,7 @@ menuBridge.items(({ platform, state, kind, items }) => {
       h(
         "div",
         null,
-        h("b", null, "Brassline"),
+        h("b", null, "Vesper"),
         h("small" + (kind ? "." + kind : ""), null, state),
       ),
     ),

@@ -1,41 +1,41 @@
-![Brassline — Voice in. Work done.](docs/brassline/hero.svg)
+# Vesper
 
-# Brassline
+**Give your desktop a direction.** Speak or type from a compact command bar. Vesper navigates visible apps, works through a goal, and tells you what it checked before calling it complete.
 
-**A voice-first desktop assistant with Quick and Mission modes.** Speak or type from a compact command bar. Brassline can navigate visible apps, work through a task, and tell you what it checked before calling it complete. You choose the model, and **Stop** stays within reach.
+![Vesper — Give your desktop a direction. A smoked-glass lens framed by cold silver.](docs/vesper/banner.png)
 
-[Watch the demo](#demo) · [See the interface](#interface) · [Install](#download) · [System design](#system-design) · [Compare](#comparison)
+[Watch the demo](#demo) · [See the interface](#interface) · [Install](#download) · [System design](#system-design) · [Connect devices](#connect-another-device) · [Compare](#comparison)
 
 ## Demo
 
-[![A sample report showing two entries and a total of 42 after the workflow saved a draft](docs/brassline/demo-poster.png)](docs/brassline/daily-report.mp4)
+[![Animated demo: Vesper includes the totals, previews the report, saves the draft and checks the result](docs/vesper/daily-report.gif)](docs/vesper/daily-report.mp4)
 
-**[Watch the daily report workflow · MP4](docs/brassline/daily-report.mp4)**
+**[Open the 12-second video with sound (MP4)](docs/vesper/daily-report.mp4)** · [Download the MP4](https://github.com/loktrishal-05/vesper/raw/refs/heads/main/docs/vesper/daily-report.mp4)
 
-Brassline hears “Run workflow daily report,” selects **Include totals**, previews the report, saves a draft, and checks for **Draft saved**. The clip uses actual frames from an isolated Electron run, synthetic speech transcribed by local Whisper, and a sample editor with a review fixture. Playback is paced for readability. No microphone, hosted model or personal desktop was used.
+The animation plays inline without sound. The MP4 includes the spoken request. Vesper hears “Run workflow daily report,” selects **Include totals**, previews the report, saves a draft, and checks for **Draft saved**. The clip uses actual frames from an isolated Electron run, synthetic speech transcribed by local Whisper, and a sample editor with a review fixture. Playback is paced for readability. No microphone, hosted model or personal desktop was used.
 
 ## Interface
 
-| Command bar                                                                                  | Approval settings                                                                   |
-| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| ![Brassline command bar showing a reply to a sample budget question](docs/brassline/bar.png) | ![Brassline settings with the review choices visible](docs/brassline/approvals.png) |
-| Keep the assistant close without replacing your workspace.                                   | Decide when the assistant should pause for review.                                  |
+| Command bar                                                                            | Approval settings                                                             |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ![Vesper command bar showing a reply to a sample budget question](docs/vesper/bar.png) | ![Vesper settings with the review choices visible](docs/vesper/approvals.png) |
+| Keep the assistant close without replacing your workspace.                             | Decide when the assistant should pause for review.                            |
 
-The new interface uses a graphite surface, ivory labels, brass accents and a segmented listening meter. These are screenshots of the app with sample data.
+The command bar and settings use blue-black surfaces and silver lettering, with glacial cyan reserved for active signals. The cinematic lens appears on the first-run screen. These are screenshots of the app with sample data.
 
-![Brassline welcome screen with a progress scale and brass controls](docs/brassline/setup.png)
+![Vesper setup with the cinematic lens, welcome instructions and a compact sample command](docs/vesper/setup.png)
 
 ## Download
 
-**Private repository. No tested installer is published.** Start from source or follow the [Windows packaging guide](docs/install-windows.md). The [private Releases page](https://github.com/loktrishal-05/opensky/releases) is the place to check for a future installer.
+**Private repository. No tested installer is published.** Start from source or follow the [Windows packaging guide](docs/install-windows.md). The [private Releases page](https://github.com/loktrishal-05/vesper/releases) is the place to check for a future installer.
 
 ### Build from source
 
 Use Git and Node.js 24. Sign in to GitHub with an account that has access to the private repository. On Linux, configure the [desktop tools](docs/linux.md) first.
 
 ```sh
-git clone https://github.com/loktrishal-05/opensky.git brassline
-cd brassline
+git clone https://github.com/loktrishal-05/vesper.git vesper
+cd vesper
 node scripts/check-lockfile.js
 npm ci --ignore-scripts
 npm start
@@ -49,7 +49,7 @@ On a Windows x64 build machine with Visual Studio C++ Build Tools, the Windows S
 npm run dist
 ```
 
-The package command builds and verifies the native components. Packaging has not been confirmed on the current private revision. Brassline keeps the legacy `Opensky` package and profile identifiers. Installing at the default location can replace an existing Opensky installation and reuse its settings.
+The package command builds and verifies the native components. Packaging has not been confirmed on the current private revision. Vesper keeps the legacy `Opensky` package and profile identifiers. Installing at the default location can replace an existing Opensky installation and reuse its settings.
 
 ### Install a verified Windows package
 
@@ -66,7 +66,7 @@ Updates to this private build are manual. Upstream Opensky downloads are a separ
 1. Open the bar using the system tray or menu, or the shortcut shown in **Settings → Shortcut**.
 2. In setup, choose **Decide later** to try a local command, or configure **Your AI** for requests that need screen reasoning.
 3. Type `label Hello` to put a temporary mark on the screen, or `open calculator` to open a supported app. With local speech configured, you can say the same commands.
-4. Choose **Quick** for a short request or **Mission** for a goal with several steps. Use **Stop** to end active work, **Close** to hide the idle bar, or **Quit Brassline** to exit.
+4. Choose **Quick** for a short request or **Mission** for a goal with several steps. Use **Stop** to end active work, **Close** to hide the idle bar, or **Quit Vesper** to exit.
 
 ### Local commands
 
@@ -78,6 +78,24 @@ Updates to this private build are manual. Upstream Opensky downloads are a separ
 | `run workflow daily report` | Replay a workflow you have already saved under that name.                          |
 
 See [the complete command and workflow reference](docs/commands.md).
+
+### Quick, Mission and saved workflows
+
+| Mode               | Best for                                                                   | What you should see                                                                                                                           |
+| ------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Quick**          | One bounded request: “Point to the search box” or “Summarize this screen.” | A short action or answer. Exact built-ins bypass the model.                                                                                   |
+| **Mission**        | A goal with dependencies: “Prepare a draft, then check that it’s saved.”   | The model plans and acts over multiple observations. A completion claim needs a fresh read with specific evidence.                            |
+| **Saved workflow** | A repeatable sequence in an app you already know.                          | Steps run locally. Named and state-checked targets can still require review. The app stops if the target or expected state no longer matches. |
+
+Choose the AI connection under **Settings → Your AI** and the execution mode under **Settings → More → Task mode**. Task mode is hidden with MiniCPM Live. With a desktop-capable model connected, use a disposable editor and say: **“Make a draft titled Weekly Notes. Include three empty checklist items. Don’t send or publish it.”** Check the document before continuing. If the model needs a cleaner view, bring the editor forward and try a narrower request.
+
+The demo itself uses **saved workflow replay**. To reproduce it with the included disposable editor and a built local Whisper server, run:
+
+```powershell
+node scripts/start.js scripts/vesper-demo.js "$env:TEMP\vesper-demo" vendor/whisper/win-x64
+```
+
+That command captures verified workflow stages. It does not require an AI account or an open personal document.
 
 ## System design
 
@@ -113,6 +131,56 @@ flowchart LR
 - **Approval → execution:** Actions that require approval use a separate trusted review. A model reply cannot approve an action. Stop, denied approval or an invalid target can end the run.
 - **Quick → Mission:** Quick uses a shorter interaction loop. Mission tracks the goal, can correct a rejected plan within limits, and requires a fresh observation with evidence before accepting a completion claim.
 
+### Mission control loop
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant V as Vesper main process
+    participant AI as Selected connection
+    participant G as Local Guard
+    participant App as Target application
+    User->>V: State the goal
+    V->>AI: Request + current observation
+    loop Until complete, stopped or blocked
+        AI->>V: Proposed action batch
+        V->>G: Check action schema, target, focus and approval
+        opt Review is required
+            G-->>User: Show the exact action and consequence
+            User->>G: Allow or deny
+        end
+        alt Valid and allowed
+            G->>App: Deliver supported input
+            App-->>V: Read observable outcome
+            V->>AI: Action result and a new observation as needed
+        else Invalid, denied or stale
+            G-->>V: Hold input and report what changed
+        end
+    end
+    AI-->>V: Completion claim
+    V->>AI: Fresh read-only observation for verification
+    V-->>User: Verified result or blocker
+```
+
+### Device and data boundaries
+
+| Boundary                  | What crosses it                                                                                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Microphone → local speech | Temporary audio for speech recognition. With local transcription, downstream model requests use text.                                                             |
+| Desktop → selected model  | The request, relevant screenshots, and prior context where applicable. Live modes may send voice and screen updates as described in [Security](SECURITY.md).      |
+| Model → desktop           | A bounded set of supported actions through the Guard. Model responses do not run shell commands or authorize their own actions.                                   |
+| App → disk                | Preferences and explicitly saved workflows; personal memory and typed history are opt-in. Sensitive stored values use the platform’s available encrypted storage. |
+
+### Source map
+
+| Path                             | Start here                                                                          |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| [`app/`](app/)                   | Electron main process, renderers, model connectors, voice and Mission orchestration |
+| [`app/controls/`](app/controls/) | Target inspection, Guard, approval window and native control helpers                |
+| [`design/`](design/)             | Design tokens, screen prototype and reference captures                              |
+| [`scripts/`](scripts/)           | Start, smoke tests, package verification and demo capture                           |
+| [`test/`](test/)                 | Offline regression fixtures and cross-platform behavior checks                      |
+
 Read the [product guide](PRODUCT.md) and [security and privacy details](SECURITY.md) for platform and provider differences.
 
 ## Choose a connection
@@ -124,19 +192,36 @@ Read the [product guide](PRODUCT.md) and [security and privacy details](SECURITY
 | Compatible server           | An OpenAI-compatible endpoint and a vision model with native tool calls.                                                                |
 | Connected provider          | Optional account or API-backed models, including the ChatGPT/Codex and Antigravity connectors. Access and costs depend on the provider. |
 
-**Another computer:** install Brassline separately on each desktop, or have one computer host a compatible model and point the other copy at that private network endpoint in **Your AI → Connect your own server**. A network model server receives requests from the desktop running Brassline. There is no phone relay, desktop takeover from another computer, or cross-device preference sync.
+### Connect another device
+
+1. **Two desktop assistants:** clone or install Vesper on each desktop. Open setup independently and choose the model on each device. Microphone access, shortcuts, preferences, and desktop actions belong to each machine.
+2. **One desktop and one model server:** run an OpenAI-compatible vision server on your private network. In Vesper, open **Settings → Your AI → Switch → Your own server**. Enter the server’s actual base URL, such as `https://vision.example.net/v1`, and select the model that supports screenshots and tool calls. Complete the connection check.
+3. **Verify the boundary:** the model host receives the requests; Vesper still acts only on the desktop running it. There is no phone relay, remote desktop control or cross-device preference sync.
+
+See [local model servers](docs/local.md) for Ollama, LM Studio and local Whisper setup.
 
 ## Comparison
 
-|                  | Brassline                                                                      | Upstream Opensky                                                             | OpenAI Skydive                                                          |
-| ---------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Distribution     | Private MIT-licensed source fork; installer pending                            | Public MIT-licensed project; upstream downloads for Mac, Windows and Linux   | Feature in the ChatGPT desktop app on supported Mac and Windows systems |
-| Task style       | Voice or text, Quick and Mission modes, local workflow replay                  | Voice or text, desktop actions and local workflow replay                     | Real-time voice or text with mid-task steering and screen annotations   |
-| Model choice     | Supported cloud connections, compatible APIs or local vision                   | Supported cloud connections, compatible APIs or local vision                 | Models and speeds available through eligible ChatGPT plans              |
-| Voice and screen | Local Whisper with request-based screenshots, or supported live provider modes | Local transcription and request-based screenshots, plus supported live modes | Live screen video and microphone audio in voice mode                    |
-| Review and stop  | Separate review for mandatory actions; Stop and target checks                  | Local approval and takeover checks                                           | User takeover, Stop and review for certain actions                      |
+|                  | Vesper                                                                                | Upstream Opensky                                                             | OpenAI Skydive                                                                |
+| ---------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Distribution     | Private MIT-licensed source fork; installer pending                                   | Public MIT-licensed project; upstream downloads for Mac, Windows and Linux   | Feature in the ChatGPT desktop app on supported Mac and Windows systems       |
+| Task style       | Voice or text, Quick and Mission modes, local workflow replay                         | Voice or text, desktop actions and local workflow replay                     | Real-time voice or text with mid-task steering and screen annotations         |
+| Model choice     | Supported cloud connections, compatible APIs or local vision                          | Supported cloud connections, compatible APIs or local vision                 | Models and speeds available through eligible ChatGPT plans                    |
+| Voice and screen | Local Whisper with request-based screenshots, or supported live provider modes        | Local transcription and request-based screenshots, plus supported live modes | Live screen video and microphone audio in voice mode                          |
+| Review and stop  | Separate review for mandatory actions; Stop and target checks                         | Local approval and takeover checks                                           | User takeover, Stop and review for certain actions                            |
+| Why choose it    | Private fork with its own interface, evidence-checked Mission and configurable models | Public releases, community support and upstream platform documentation       | Turnkey ChatGPT experience with continuous vision and voice on eligible plans |
 
 Sources: [upstream Opensky](https://github.com/saadkamal/opensky), [OpenAI’s Skydive announcement](https://openai.com/index/meet-skydive/), and [Skydive access and controls](https://learn.chatgpt.com/docs/features/skydive). The demo is a workflow illustration; there are no matched speed or accuracy results across the three products.
+
+## Troubleshooting
+
+| If you see this                             | Try this                                                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Git returns 404 for the clone               | Sign in with the GitHub account that can read `loktrishal-05/vesper`. The repository is private. |
+| The shortcut does nothing                   | Open Vesper from its tray or menu bar icon and check **Settings → Shortcut**.                    |
+| Local commands work, but screen tasks don’t | Check screen access and confirm the selected model accepts both images and native tools.         |
+| Mission pauses before acting                | Read the review or blocker. Bring the intended window to the foreground before restarting.       |
+| The demo has no sound in the README         | The inline GIF is silent. Use the MP4 link to hear the command.                                  |
 
 ## Development
 
@@ -149,4 +234,6 @@ The smoke test uses an isolated profile and synthetic screen data. See [contribu
 
 ## Credits
 
-Brassline is a private fork of [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal and the Opensky contributors. The upstream project, its public releases and its [translated guides](docs/languages/README.md) remain available separately. This repository retains the original copyright notice and [MIT license](LICENSE).
+Vesper is a private fork of [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal and the Opensky contributors. The upstream project, its public releases and its [translated guides](docs/languages/README.md) remain available separately. This repository retains the original copyright notice and [MIT license](LICENSE).
+
+The cinematic artwork was generated in Codex from the smoked-glass and silver reference direction. The interface images and workflow footage were captured from the running app and its isolated test editor.

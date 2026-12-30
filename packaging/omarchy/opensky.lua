@@ -5,7 +5,7 @@ o.bind("SUPER + ALT + ESCAPE", "Stop Opensky", "opensky --stop")
 
 hl.window_rule({
     name = "opensky-bar",
-    match = { title = "^(Brassline|Opensky)$" },
+    match = { title = "^(Vesper|Opensky)$" },
     float = true,
     pin = true,
     move = { "monitor_w * 0.5 - window_w * 0.5", 40 },

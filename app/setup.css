@@ -13,14 +13,25 @@
   position: absolute;
   width: 100%;
 }
-#sky::after {
-  background: url("../assets/icon.svg") center / contain no-repeat;
-  content: "";
-  inset: 32px 44px auto auto;
-  height: 180px;
-  opacity: 0.14;
-  position: absolute;
-  width: 180px;
+.welcome #sky {
+  background:
+    linear-gradient(
+      90deg,
+      var(--color-surface-bottom) 8%,
+      color-mix(in srgb, var(--color-surface-bottom) 92%, transparent) 36%,
+      transparent 76%
+    ),
+    url("../assets/vesper-hero.jpg") center right / cover no-repeat,
+    var(--surface);
+}
+.welcome #scrim {
+  background: linear-gradient(
+    transparent 60%,
+    var(--color-surface-bottom) 100%
+  );
+}
+.welcome #rail {
+  visibility: hidden;
 }
 .bright #sky {
   background: var(--color-daylight);
@@ -170,6 +181,20 @@ h1 {
   bottom: auto;
   top: 56px;
 }
+.welcome .copy {
+  bottom: auto;
+  left: 44px;
+  right: auto;
+  top: 150px;
+  width: 320px;
+}
+.welcome .copy h1 {
+  font-size: var(--size-hero);
+  text-wrap: balance;
+}
+.welcome .copy .sub {
+  max-width: 25ch;
+}
 .bright .copy h1 {
   color: var(--color-on-light);
 }
@@ -223,6 +248,18 @@ h1 {
   position: absolute;
   right: 40px;
   top: 50px;
+}
+.welcome .stage {
+  bottom: 91px;
+  height: auto;
+  left: 44px;
+  place-items: start;
+  right: auto;
+  top: auto;
+}
+.welcome .sample {
+  background: var(--color-surface-solid);
+  width: 332px;
 }
 
 /* The bar, as it looks on the desktop */
