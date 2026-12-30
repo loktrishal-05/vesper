@@ -8,11 +8,11 @@
 
 ## Demo
 
-[![Animated demo: Vesper includes the totals, previews the report, saves the draft and checks the result](docs/vesper/daily-report.gif)](docs/vesper/daily-report.mp4)
+[![Screen recording: Vesper opens the Fieldnotes page, scrolls to the harbor trail, then returns to the top](docs/vesper/navigation-demo.gif)](docs/vesper/navigation-demo.mp4)
 
-**[Open the 12-second video with sound (MP4)](docs/vesper/daily-report.mp4)** · [Download the MP4](https://github.com/loktrishal-05/vesper/raw/refs/heads/main/docs/vesper/daily-report.mp4)
+**[Watch the full screen recording (MP4)](docs/vesper/navigation-demo.mp4)** · [Download the MP4](https://github.com/loktrishal-05/vesper/raw/refs/heads/main/docs/vesper/navigation-demo.mp4)
 
-The animation plays inline without sound. The MP4 includes the spoken request. Vesper hears “Run workflow daily report,” selects **Include totals**, previews the report, saves a draft, and checks for **Draft saved**. The clip uses actual frames from an isolated Electron run, synthetic speech transcribed by local Whisper, and a sample editor with a review fixture. Playback is paced for readability. No microphone, hosted model or personal desktop was used.
+This is a continuous recording of the running app. Watch the commands enter Vesper’s bar, open the sample site, scroll down to **The harbor trail**, then return to **A day by the water**. The recording is silent. It captures the Vesper and sample browser windows; the wheel input is confined to that browser. No model, microphone, external website or personal desktop was used.
 
 ## Interface
 
@@ -89,7 +89,7 @@ See [the complete command and workflow reference](docs/commands.md).
 
 Choose the AI connection under **Settings → Your AI** and the execution mode under **Settings → More → Task mode**. Task mode is hidden with MiniCPM Live. With a desktop-capable model connected, use a disposable editor and say: **“Make a draft titled Weekly Notes. Include three empty checklist items. Don’t send or publish it.”** Check the document before continuing. If the model needs a cleaner view, bring the editor forward and try a narrower request.
 
-The demo itself uses **saved workflow replay**. To reproduce it with the included disposable editor and a built local Whisper server, run:
+For a separate saved-workflow example, see the [local Whisper report walkthrough](docs/vesper/daily-report.mp4). To reproduce it with the included disposable editor and a built local Whisper server, run:
 
 ```powershell
 node scripts/start.js scripts/vesper-demo.js "$env:TEMP\vesper-demo" vendor/whisper/win-x64
@@ -221,7 +221,7 @@ Sources: [upstream Opensky](https://github.com/saadkamal/opensky), [OpenAI’s S
 | The shortcut does nothing                   | Open Vesper from its tray or menu bar icon and check **Settings → Shortcut**.                    |
 | Local commands work, but screen tasks don’t | Check screen access and confirm the selected model accepts both images and native tools.         |
 | Mission pauses before acting                | Read the review or blocker. Bring the intended window to the foreground before restarting.       |
-| The demo has no sound in the README         | The inline GIF is silent. Use the MP4 link to hear the command.                                  |
+| The inline demo does not animate            | Open or download the MP4 from the [Demo](#demo) section. This screen recording is silent.        |
 
 ## Development
 
@@ -236,4 +236,4 @@ The smoke test uses an isolated profile and synthetic screen data. See [contribu
 
 Vesper is a private fork of [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal and the Opensky contributors. The upstream project, its public releases and its [translated guides](docs/languages/README.md) remain available separately. This repository retains the original copyright notice and [MIT license](LICENSE).
 
-The cinematic artwork was generated in Codex from the smoked-glass and silver reference direction. The interface images and workflow footage were captured from the running app and its isolated test editor.
+The cinematic artwork was generated in Codex from the smoked-glass and silver reference direction. Interface screenshots, the navigation recording and the workflow walkthrough were captured from the running app and isolated sample windows.
