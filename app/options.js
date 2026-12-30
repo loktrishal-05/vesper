@@ -1,5 +1,6 @@
 const { languageCode } = require("./languages");
 const { pointerMode } = require("./input-guard");
+const { modes } = require("./mission");
 
 // Settings apply one at a time, as soon as someone changes them. Each has its
 // own check, so a window can't store anything else.
@@ -8,17 +9,21 @@ const options = {
   voice: flag,
   autoListen: flag,
   localVoice: flag,
+  speak: flag,
   slow: flag,
   shareControls: flag,
   oneWindow: flag,
   automaticUpdates: flag,
   reviewMode: (value) => ["matters", "all", "never"].includes(value),
+  reasoningEffort: (value) =>
+    ["", "minimal", "low", "medium", "high", "xhigh"].includes(value),
   speed: (value) => ["", "priority", "ultrafast"].includes(value),
   pointerMode: (value) => value === pointerMode(value),
   language: (value) =>
     typeof value === "string" && languageCode(value) === value,
   preferences: (value) => typeof value === "string" && value.length <= 3000,
   show: (value) => ["bar", "dock", "both"].includes(value),
+  agentMode: (value) => modes.includes(value),
   setupStep: (value) =>
     typeof value === "string" && /^[a-z]{1,20}$/.test(value),
 };

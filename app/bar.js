@@ -1,10 +1,12 @@
 const $ = (id) => document.getElementById(id);
 const input = $("prompt");
 const panel = $("bar");
+const closeBar = $("close-bar");
 const closeReply = $("close-reply");
 let practice = "";
 const lastBarButton = () => ($("go").hidden ? $("gear") : $("go"));
 const wave = new Wave($("wave"));
+closeBar.append(draw("close"));
 closeReply.append(draw("close"));
 $("go").append(draw("mic"));
 $("stop").append(draw("stop"));
@@ -30,6 +32,12 @@ let prefs,
   opening,
   displayVersion = 0,
   version = 0;
+const speaker = new Speaker(
+  window.speechSynthesis,
+  window.SpeechSynthesisUtterance,
+);
+const speak = (text) =>
+  prefs?.speak && speaker.say(text, input.lang || navigator.language);
 const video = document.createElement("video");
 video.muted = true;
 
@@ -97,6 +105,7 @@ function refresh() {
   panel.classList.toggle("heard", mode === "listening" && !!said);
   input.hidden = !idle;
   const hasReply = !$("sheet").hidden && $("sheet").dataset.kind === "reply";
+  const open = !$("settings").hidden;
   input.placeholder = lesson
     ? lesson.editor
       ? tr("Edit workflow…")
@@ -105,14 +114,17 @@ function refresh() {
       ? tr("Ask a follow-up…")
       : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask Opensky…"));
   closeReply.hidden = !!lesson || !hasReply || !idle || running;
-  closeReply.title = tr("Close");
-  closeReply.setAttribute("aria-label", closeReply.title);
+  closeBar.hidden =
+    !idle || running || !!lesson || !!practice || open || !$("sheet").hidden;
+  for (const close of [closeBar, closeReply]) {
+    close.title = tr("Close");
+    close.setAttribute("aria-label", close.title);
+  }
   $("words").hidden = idle || (mode === "listening" && !said);
   $("words").textContent = said;
   $("rec").hidden = !recording;
   $("wave").hidden = mode !== "listening";
   $("gear").hidden = !idle || !!prefs?.wayland;
-  const open = !$("settings").hidden;
   $("gear").replaceChildren(draw(open ? "close" : "gear"));
   $("gear").title = tr(open ? "Close" : "Settings");
   $("gear").setAttribute("aria-label", $("gear").title);
@@ -153,6 +165,7 @@ function answerUpdate(action = "dismiss") {
   updateRequest = undefined;
 }
 function closeSheet() {
+  speaker.stop();
   answerUpdate();
   $("sheet").hidden = true;
   $("sheet").dataset.kind = "";
@@ -304,12 +317,14 @@ function finish({ kind, text, notice: problem }) {
     }, 5000);
     return refresh();
   }
-  if (kind === "reply") {
+  if (kind === "reply" || kind === "memory") {
     show(voice ? "listening" : "idle");
     showReply(text);
+    if (kind === "reply") speak(text);
     return announce(text);
   }
   show("done", text);
+  speak(text);
   doneTimer = setTimeout(() => {
     if (mode === "done") show(voice ? "listening" : "idle");
   }, 2000);
@@ -325,13 +340,19 @@ panel.onmouseleave = () => {
 };
 input.oninput = () => {
   refresh();
-  if (!lesson && !prefs?.wayland && input.value.length === 1) sky.send("warm");
+  if (
+    !lesson &&
+    !prefs?.wayland &&
+    input.value.length === 1 &&
+    input.value !== "/"
+  )
+    sky.send("warm");
 };
-$("gear").onfocus = () => {
+closeBar.onfocus = $("gear").onfocus = () => {
   over = true;
   refresh();
 };
-$("gear").onblur = () => {
+closeBar.onblur = $("gear").onblur = () => {
   over = panel.matches(":hover");
   refresh();
 };
@@ -348,6 +369,7 @@ function releaseDisplay() {
   current?.getTracks().forEach((t) => t.stop());
 }
 function reset() {
+  speaker.stop();
   version++;
   releaseDisplay();
   clearTimeout(audioTimer);
@@ -402,6 +424,8 @@ async function startVoice(automatic, trialId) {
     if (!voice || v !== version) return;
     if (data?.byteLength !== rate / 25) return audioFailed();
     lastBlock = performance.now();
+    // Opensky must not take its own voice for a request.
+    if (speaker.talking) data = new ArrayBuffer(data.byteLength);
     if (!audioReady) {
       audioReady = true;
       refresh();
@@ -501,6 +525,9 @@ function typeInstead(e) {
   refresh();
   input.focus();
 }
+closeBar.onclick = () => {
+  if (!closeBar.hidden) sky.send("hide");
+};
 closeReply.onclick = () => {
   if (closeReply.hidden || $("sheet").dataset.kind !== "reply") return;
   closeSheet();
@@ -770,6 +797,7 @@ sky.on("ui", async (name, data) => {
         if ($("live").textContent === practice) announce("");
         input.removeAttribute("aria-description");
         practice = "";
+        refresh();
         break;
       }
       practice = [
@@ -779,6 +807,7 @@ sky.on("ui", async (name, data) => {
       ].join(" ");
       input.setAttribute("aria-description", practice);
       announce(practice);
+      refresh();
       break;
     case "focus":
       if ($("settings").hidden)

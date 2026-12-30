@@ -40,7 +40,7 @@ Opensky’s home. Everything in daily use grows out of it and returns to it.
 | State | Middle | Right side |
 | --- | --- | --- |
 | Idle | “Ask Opensky…” in `text-3` | Microphone |
-| Pointed at or typing | Their words | Settings, microphone |
+| Pointed at or typing | Their words | Close, Settings, microphone |
 | Listening | Voice shape | Stop |
 | Working | What it’s doing, such as “Reading your budget” | Spinner, stop |
 | Waiting | “Waiting for you” | Small voice shape, stop |
@@ -48,7 +48,7 @@ Opensky’s home. Everything in daily use grows out of it and returns to it.
 | Paused | “Paused. You took over.” | **Carry on** |
 | Done | What it did | Green tick, gone in 2 seconds |
 
-**Behavior.** Width changes in `move` from the center, so the middle never jumps. The settings button has no size until it’s needed, but is always in the Tab order. When you point at the bar or tab to Settings, the button takes room from the field. The width stays the same and the microphone stays under the pointer. The stop button replaces the microphone in the same spot, so a second click there always stops.
+**Behavior.** Width changes in `move` from the center, so the middle never jumps. In the idle bar, Close hides the bar and Settings opens its sheet. Pointing at the bar or tabbing to either button takes room from the field. The width stays the same and the microphone stays under the pointer. Close gives way to the sheet’s own controls or Stop. The stop button replaces the microphone in the same spot, so a second click there always stops.
 
 **Accessibility.** The field is labelled “Ask Opensky”. State changes go to one polite live region.
 

@@ -1,4 +1,15 @@
 const isLoopback = (host) => ["localhost", "127.0.0.1", "[::1]"].includes(host);
+const anthropicRoot = "https://api.anthropic.com/v1";
+function checkAnthropicKey(root, key) {
+  const value = typeof key === "string" ? key.trim() : "";
+  if (
+    value.startsWith("sk-ant-") &&
+    (root !== anthropicRoot || !value.startsWith("sk-ant-api"))
+  )
+    throw Error(
+      "Use an Anthropic API key with https://api.anthropic.com/v1. Claude Code sign-in tokens aren’t API keys.",
+    );
+}
 // Addresses that only exist inside a home or office network. Names ending in
 // .local are answered by a device on the same network, never by public DNS.
 function isPrivateHost(host) {
@@ -57,6 +68,8 @@ function chatCompletionsPath(root) {
 
 if (typeof module !== "undefined")
   module.exports = {
+    anthropicRoot,
+    checkAnthropicKey,
     normalizeBaseUrl,
     chatCompletionsPath,
     isLoopback,

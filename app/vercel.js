@@ -1,7 +1,13 @@
 const ChatCompletions = require("./chat-completions");
+const { readMessage } = require("./chat-stream");
 const { complete } = require("./complete");
 const { ready, transcribe } = require("./local-services");
-const { normalizeBaseUrl, chatCompletionsPath } = require("./gateway-url");
+const {
+  normalizeBaseUrl,
+  chatCompletionsPath,
+  anthropicRoot,
+  checkAnthropicKey,
+} = require("./gateway-url");
 const { validModel, hasCapability } = require("./providers");
 
 const base = "https://ai-gateway.vercel.sh/v1";
@@ -52,11 +58,25 @@ class Vercel extends WhisperGateway {
 
 class CustomGateway extends WhisperGateway {
   static label = "Custom gateway";
+  // Smaller models often need a second try at the format. Nothing ran yet.
+  static correctUnsupportedCommand = true;
+  static correctBatchSize = true;
 
   constructor(key, options, request) {
     super(key, options, request);
     const root = normalizeBaseUrl(options.baseUrl);
+    checkAnthropicKey(root, key);
+    this.anthropic = root === anthropicRoot;
     this.endpoint = root + chatCompletionsPath(root);
+  }
+  options() {
+    return this.anthropic ? { parallel_tool_calls: false } : {};
+  }
+  // Many servers end a tool call with "stop".
+  read(response, signal, onText, label) {
+    return readMessage(response, signal, onText, label, {
+      stopFinishesTool: true,
+    });
   }
 }
 

@@ -177,3 +177,112 @@ test("OpenAI and Google only get the words, never the recording", async () => {
     assert(!sent[0].includes("YXVkaW8="));
   }
 });
+
+test("Google passes configured reasoning effort and accepts stop finish on tool streams", async () => {
+  const requests = [];
+  const acts = [];
+  const done = [];
+  const extra = { google: { thought_signature: "sig-1" } };
+  const bot = new Google(
+    "synthetic",
+    {
+      model: "gemini-helium",
+      reasoningEffort: "xhigh",
+      preferences: "",
+      arm() {},
+      cancel() {},
+      status() {},
+      frame: async () => "data:image/jpeg;base64,AA==",
+      act: async (steps) => {
+        acts.push(steps);
+        return "Executed";
+      },
+      error: assert.fail,
+      done: (text) => done.push(text),
+    },
+    async (url, init) => {
+      assert.equal(url, Google.endpoint);
+      requests.push(JSON.parse(init.body));
+      if (requests.length === 1) {
+        return new Response(
+          'data: {"id":"g1","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"extra_content":' +
+            JSON.stringify(extra) +
+            ',"id":"call-g1","type":"function","function":{"name":"desktop","arguments":"{\\"steps\\":[{\\"action\\":\\"scroll\\",\\"effect\\":\\"none\\",\\"dy\\":200}]}"}}]}}]}\n\n' +
+            'data: {"id":"g1","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":"stop"}]}\n\n' +
+            "data: [DONE]\n\n",
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      }
+      return new Response(
+        'data: {"id":"g2","choices":[{"index":0,"delta":{"role":"assistant","content":"Scrolled"},"finish_reason":"stop"}]}\n\n' +
+          "data: [DONE]\n\n",
+        { headers: { "Content-Type": "text/event-stream" } },
+      );
+    },
+  );
+  await bot.ask("Scroll down");
+  assert.equal(requests[0].model, "gemini-helium");
+  assert.equal(requests[0].reasoning_effort, "xhigh");
+  assert.equal(requests[1].reasoning_effort, "xhigh");
+  assert.deepEqual(
+    requests[1].messages.at(-3).tool_calls[0].extra_content,
+    extra,
+  );
+  assert.deepEqual(acts, [[{ action: "scroll", effect: "none", dy: 200 }]]);
+  assert.deepEqual(done, ["Scrolled"]);
+});
+
+test("Google retries transient 503 responses and self-corrects unsupported shortcuts", async () => {
+  let calls = 0;
+  const acts = [];
+  const done = [];
+  const bot = new Google(
+    "synthetic",
+    {
+      model: "gemini-helium",
+      reasoningEffort: "low",
+      preferences: "",
+      arm() {},
+      cancel() {},
+      status() {},
+      frame: async () => "data:image/jpeg;base64,AA==",
+      act: async (steps) => {
+        acts.push(steps);
+        return "Executed";
+      },
+      error: assert.fail,
+      done: (text) => done.push(text),
+    },
+    async () => {
+      calls++;
+      if (calls === 1) return new Response("busy", { status: 503 });
+      if (calls === 2) {
+        return new Response(
+          'data: {"id":"r1","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"id":"c1","type":"function","function":{"name":"desktop","arguments":"{\\"steps\\":[{\\"action\\":\\"press\\",\\"effect\\":\\"none\\",\\"text\\":\\"f5\\"}]}"}}]}}]}\n\n' +
+            'data: {"id":"r1","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":"stop"}]}\n\n' +
+            "data: [DONE]\n\n",
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      }
+      if (calls === 3) {
+        return new Response(
+          'data: {"id":"r2","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"id":"c2","type":"function","function":{"name":"desktop","arguments":"{\\"steps\\":[{\\"action\\":\\"press\\",\\"effect\\":\\"none\\",\\"text\\":\\"primary+r\\"}]}"}}]}}]}\n\n' +
+            'data: {"id":"r2","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":"stop"}]}\n\n' +
+            "data: [DONE]\n\n",
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      }
+      return new Response(
+        'data: {"id":"r3","choices":[{"index":0,"delta":{"role":"assistant","content":"Refreshed"},"finish_reason":"stop"}]}\n\n' +
+          "data: [DONE]\n\n",
+        { headers: { "Content-Type": "text/event-stream" } },
+      );
+    },
+  );
+  await bot.ask("Refresh the page");
+  assert.equal(calls, 4);
+  assert.deepEqual(acts, [
+    [{ action: "press", effect: "none", text: "primary+r" }],
+  ]);
+  assert.deepEqual(done, ["Refreshed"]);
+});

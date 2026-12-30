@@ -1,5 +1,5 @@
 const { WhisperGateway } = require("./vercel");
-const { events } = require("./chat-stream");
+const { events, readMessage } = require("./chat-stream");
 const { desktopTool } = require("./zoom");
 
 // OpenAI's current models only call tools through the Responses API. The rest
@@ -99,14 +99,22 @@ class OpenAI extends WhisperGateway {
   }
 }
 
-// Google's quick models, without sending them your voice.
+// Google's models via the OpenAI-compatible API, without sending them your voice.
+// Gemini's OpenAI-compat stream terminates tool calls with finish_reason "stop".
 class Google extends WhisperGateway {
   static stream = true;
+  static correctUnsupportedCommand = true;
+  static retryStatuses = [503];
   static label = "Google";
   static endpoint =
     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
   options() {
-    return { reasoning_effort: "low" };
+    return { reasoning_effort: this.reasoningEffort || "low" };
+  }
+  read(response, signal, onText, label) {
+    return readMessage(response, signal, onText, label, {
+      stopFinishesTool: true,
+    });
   }
 }
 module.exports = { OpenAI, Google, input, readResponse };

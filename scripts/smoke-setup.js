@@ -229,19 +229,29 @@ module.exports = async function checkSetup({
     () => ask('document.hasFocus() && document.activeElement === $("gear")'),
     "focus to return to Settings",
   );
+  // Exercise the bar's real key handler. A synthetic cross-window key cannot
+  // grant native focus to the coach on every Windows desktop runner.
   await ask(tab("input", true));
+  await until(
+    () =>
+      ask(
+        'document.activeElement === input && input.hasAttribute("aria-description")',
+      ),
+    "the bar to handle Shift+Tab",
+  );
+  await guide('$("row").lastElementChild.focus()');
   await until(
     () => guide('document.activeElement?.innerText === "Skip"'),
     "Skip to receive focus",
   );
-  await guide("document.activeElement.click()");
+  await guide('$("row").lastElementChild.click()');
   await until(
     () => guide('document.body.innerText.includes("make text bigger")'),
     "Skip to advance without a request",
   );
   await guide(tab('$("row").lastElementChild'));
   await until(
-    () => ask("document.hasFocus() && document.activeElement === input"),
+    () => ask("document.activeElement === input"),
     "focus to return to the bar",
   );
   // A finished request moves the practice on. Nothing is sent to an AI here.

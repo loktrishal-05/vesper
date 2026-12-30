@@ -10,6 +10,7 @@ const { View, desktopTool, zoomInstructions } = require("./zoom");
 const { complete } = require("./complete");
 const { pointTarget } = require("./controls/map");
 const { instructions } = require("./realtime");
+const { Mission, instructionsFor, missionSchema } = require("./mission");
 
 const { Speech, noTranscript } = require("./speech");
 const {
@@ -29,8 +30,9 @@ const format = (client) => ({
       description: "Brief final answer. Empty while acting.",
     },
     steps: { ...desktopTool(client).parameters.properties.steps, minItems: 0 },
+    ...(client.agentMode === "mission" ? { mission: missionSchema() } : {}),
   },
-  required: ["answer", "steps"],
+  required: client.agentMode === "mission" ? ["steps"] : ["answer", "steps"],
   additionalProperties: false,
 });
 
@@ -57,9 +59,10 @@ const strict = (client) => ({
     {
       type: "object",
       properties: {
+        ...(client.agentMode === "mission" ? { mission: missionSchema() } : {}),
         steps: {
           type: "array",
-          minItems: 1,
+          minItems: client.agentMode === "mission" ? 0 : 1,
           maxItems: 4,
           items: {
             anyOf: [
@@ -301,6 +304,8 @@ class LocalVision {
       const { studio } = this;
       const dialogue =
         !target && conversation(text, this.history, this.preferences);
+      const mission =
+        target || dialogue ? null : Mission.start(this, text, "local");
       const messages =
         dialogue ||
         (target
@@ -317,12 +322,13 @@ class LocalVision {
                         ? "Follow this schema: " + JSON.stringify(format(this))
                         : "")) +
                   (this.zoom ? zoomInstructions : "") +
+                  instructionsFor(this) +
                   " Preferences: " +
                   this.preferences,
               },
               ...this.history,
             ]);
-      if (this.here && !target && !dialogue) {
+      if (this.here && !target && !dialogue && !mission) {
         this.arm();
         this.status("Looking…");
         const { kind } = JSON.parse(
@@ -341,11 +347,13 @@ class LocalVision {
       }
       const view = new View(this);
       let box,
+        verification = false,
         rejected = false,
         acted = false,
         last,
         retry;
-      for (let i = 0; i < 20; i++) {
+      const maxRounds = mission?.limit ?? 20;
+      for (let i = 0; i < maxRounds; i++) {
         this.arm();
         this.status(dialogue ? "Thinking locally…" : "Looking…");
         if (this.here) await this.server();
@@ -364,9 +372,10 @@ class LocalVision {
           if (!answer.trim()) throw Error("Missing local model response.");
           return this.answer(text, answer);
         }
-        const shot = await view.read(() => !signal.aborted, box);
+        const shot = await view.read(() => !signal.aborted, box, verification);
         if (signal.aborted) return;
         const { image: frame, prompt: mode, hint } = shot;
+        mission?.observe(frame, this.displayVersion?.());
         box = undefined;
         if (
           typeof frame !== "string" ||
@@ -378,7 +387,11 @@ class LocalVision {
           ? "Point to the center of the " +
             target +
             " in this screenshot. Return only one [x,y] pair, normalized from 0 to 1000 with origin at the top left. No explanation or markdown."
-          : retry ||
+          : (mission &&
+              [mode, retry, i && mission.checkpoint()]
+                .filter(Boolean)
+                .join("\n")) ||
+            retry ||
             mode ||
             (i ? "Here is the updated screen. Continue only if needed." : text);
         retry = undefined;
@@ -400,7 +413,13 @@ class LocalVision {
         );
         this.status("Thinking locally…");
         const beforeAction = this.showStop?.();
-        const content = await this.complete(messages, !!target, signal);
+        // Small local models can lose the newest image when their context
+        // fills. The checkpoint carries the goal and plan across older rounds.
+        const context =
+          mission && messages.length > 9
+            ? [messages[0], ...messages.slice(-8)]
+            : messages;
+        const content = await this.complete(context, !!target, signal);
         if (signal.aborted) return;
         if (target) {
           await beforeAction?.();
@@ -413,12 +432,49 @@ class LocalVision {
         try {
           reply = JSON.parse(content);
         } catch {
+          if (mission && !rejected) {
+            rejected = true;
+            messages.at(-1).content = prompt;
+            // Ollama stores images separately from their text.
+            delete messages.at(-1).images;
+            retry =
+              "Nothing ran. Return one complete JSON object following the schema.";
+            continue;
+          }
           throw Error(
             "The local model didn’t return valid JSON. Try a shorter request or a different model.",
           );
         }
         // Opensky's own server sends one or the other, never both.
         if (this.here) reply = { answer: "", steps: [], ...reply };
+        if (mission) {
+          rejected = false;
+          messages[messages.length - 1] = { role: "user", content: prompt };
+          messages.push({ role: "assistant", content });
+          if (
+            !reply?.mission &&
+            !reply?.steps?.length &&
+            reply?.answer?.trim()
+          ) {
+            retry = mission.claimText().feedback;
+            verification = true;
+            continue;
+          }
+          const result = await view.missionCall(
+            mission,
+            reply,
+            async (steps) => {
+              await beforeAction?.();
+              if (!signal.aborted) return view.act(steps);
+            },
+          );
+          if (signal.aborted) return;
+          if (result.done) return this.answer(text, result.answer);
+          box = result.box;
+          retry = result.feedback;
+          verification = result.verify === true;
+          continue;
+        }
         const { answer, steps } = reply ?? {};
         if (!Array.isArray(steps) || typeof answer !== "string")
           throw Error("Invalid model response.");
@@ -468,7 +524,7 @@ class LocalVision {
         acted = true;
         if (result) messages.push({ role: "user", content: result });
       }
-      throw Error("Paused after 20 steps. Ask to continue.");
+      throw Error(`Paused after ${maxRounds} steps. Ask to continue.`);
     } catch (e) {
       if (!signal.aborted)
         this.fail(

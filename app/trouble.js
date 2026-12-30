@@ -112,10 +112,9 @@ function trouble(message, { connection, platform, tr, original = message }) {
     },
     limit: {
       title: "You’ve reached your {service} limit",
-      text:
-        connection === "chatgpt"
-          ? "It comes back when your plan resets. Quick commands still work."
-          : "Check your credit with {service}, or try again soon. Quick commands still work.",
+      text: ["chatgpt", "antigravity"].includes(connection)
+        ? "It comes back when your plan resets. Quick commands still work."
+        : "Check your credit with {service}, or try again soon. Quick commands still work.",
       left: dismiss("OK"),
       right: another,
     },

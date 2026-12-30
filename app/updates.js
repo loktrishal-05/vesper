@@ -1,7 +1,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { translate } = require("./i18n");
-const repository = "saadkamal/opensky";
+// Builds without a private fork origin keep the history of the public source
+// separate. The public binaries are not signed by this build and are not an
+// automatic update route for it.
+const repository = "loktrishal-05/opensky";
 const github = "https://github.com/" + repository + "/releases";
 const catalog =
   "https://api.github.com/repos/" + repository + "/releases?per_page=30";
@@ -149,7 +152,7 @@ class Updates {
   // asks GitHub, nothing is sent.
   schedule(choice) {
     this.close();
-    this.enabled = choice === true && this.app.isPackaged;
+    this.enabled = false;
     if (this.updater) this.updater.autoInstallOnAppQuit = this.enabled;
     if (!this.enabled) return;
     this.launchTimer = setTimeout(() => this.check(false), 30000);
@@ -209,6 +212,17 @@ class Updates {
   // A daily check is quiet: it downloads the update and leaves an offer.
   // Someone who asks while that runs joins it instead of starting another.
   async check(manual = true) {
+    // GitHub release pages for a private repository need a signed-in owner.
+    // Never silently switch this build to the public upstream releases.
+    if (manual) {
+      await this.confirm(
+        this.tr("Opensky is up to date"),
+        this.tr(
+          "This private build updates manually. Download a new installer from the private repository.",
+        ),
+      );
+      return;
+    }
     if (this.checking) {
       if (!manual || !this.quiet) return;
       this.quiet = false;
@@ -251,9 +265,7 @@ class Updates {
             version: update.version,
           }),
           this.tr(
-            canInstall
-              ? "Current version {version}. Download the update now? You’ll choose when to restart."
-              : "Current version {version}. Open the release page to update this installation manually.",
+            "Current version {version}. Download a new installer from the private repository.",
             { version: this.current },
           ),
           canInstall ? "Download update" : "View release",

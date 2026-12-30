@@ -110,7 +110,7 @@ test("truncated JSON text never reaches the final answer or history", async () =
   assert.deepEqual(errors, ["The model sent an invalid response."]);
 });
 
-function toolResponse(args, finish_reason) {
+function toolResponse(args, finish_reason, id = "call-1") {
   return Response.json({
     choices: [
       {
@@ -119,7 +119,7 @@ function toolResponse(args, finish_reason) {
           role: "assistant",
           tool_calls: [
             {
-              id: "call-1",
+              id,
               type: "function",
               function: { name: "desktop", arguments: args },
             },
@@ -135,7 +135,12 @@ test("malformed tool call arguments report clean errors instead of raw TypeError
   await makeClient(async () => toolResponse("{truncated"), errors).ask(
     "Scroll down",
   );
-  await makeClient(async () => toolResponse("null"), errors).ask("Scroll down");
+  let calls = 0;
+  await makeClient(
+    async () => toolResponse("null", undefined, "call-" + ++calls),
+    errors,
+  ).ask("Scroll down");
+  assert.equal(calls, 2);
   assert.equal(errors[0], "Invalid tool arguments from Custom gateway.");
   assert.match(errors[1], /Expected 1–8 actions/);
 });

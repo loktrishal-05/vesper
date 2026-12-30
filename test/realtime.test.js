@@ -240,6 +240,44 @@ test("response.done completes normally for valid text-only responses", async () 
   assert.deepEqual(acted, []);
 });
 
+test("Realtime Mission verifies a text proposal using a new image and no input", async () => {
+  const frames = [];
+  const { client, ws, done, acted } = setup({
+    agentMode: "mission",
+    frame: async (_background, _working, fresh = false) =>
+      "frame-" + frames.push(fresh),
+  });
+  ws.open();
+  await client.ask("Check the report");
+  const complete = (output) =>
+    client.receive({
+      type: "response.done",
+      response: { metadata: { turn: "1" }, status: "completed", output },
+    });
+  await complete([{ type: "message" }]);
+  assert.deepEqual(frames, [false, true]);
+  assert.deepEqual(done, []);
+  await complete([
+    {
+      type: "function_call",
+      name: "desktop",
+      call_id: "verified",
+      arguments: JSON.stringify({
+        steps: [],
+        mission: {
+          status: "done",
+          doneWhen: ["The report is visible"],
+          evidence: "The report title is on screen",
+          reply: "The report is visible.",
+        },
+      }),
+    },
+  ]);
+  assert.deepEqual(done, ["The report is visible."]);
+  assert.deepEqual(acted, []);
+  client.close();
+});
+
 test("malformed function_call arguments surface a clean tool error", async () => {
   const { client, ws } = setup();
   ws.open();

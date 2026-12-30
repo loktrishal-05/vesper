@@ -94,7 +94,7 @@ function fixture(answers, overrides = {}) {
     request: async (url) => {
       assert.match(
         url,
-        /^https:\/\/api.github.com\/repos\/saadkamal\/opensky\/releases\?/,
+        /^https:\/\/api.github.com\/repos\/loktrishal-05\/opensky\/releases\?/,
       );
       return Response.json([mac]);
     },
@@ -110,42 +110,34 @@ function fixture(answers, overrides = {}) {
   });
   return { client, events, engine };
 }
-test("download and restart are separate user choices", async () => {
-  const { client, events, engine } = fixture([false, true, false, true]);
+test("private builds never contact or install public upstream updates", async () => {
+  const requests = [];
+  const { client, events } = fixture([], {
+    request: async (url) => {
+      requests.push(url);
+      throw Error("Private builds should not make a release request.");
+    },
+  });
+  client.schedule(true);
+  assert.equal(client.enabled, false);
   await client.check();
-  assert.deepEqual(events, ["Download update"]);
-  await client.check();
-  assert.equal(engine.autoInstallOnAppQuit, false);
-  assert.equal(engine.autoDownload, false);
-  assert.ok(
-    events.includes(
-      "https://github.com/saadkamal/opensky/releases/download/v0.10.1/",
-    ),
+  await client.check(false);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(events, []);
+  await client.page(null);
+  assert.match(
+    events[0],
+    /^https:\/\/github\.com\/loktrishal-05\/opensky\/releases$/,
   );
-  assert.ok(!events.includes("install"));
-  await client.check();
-  assert.equal(events.filter((e) => e === "download").length, 1);
-  assert.deepEqual(events.slice(-2), ["stop", "install"]);
 });
-test("Chinese update prompts preserve version numbers and the choice to defer", async () => {
-  for (const [locale, download] of [
-    ["zh-Hans", "下载更新"],
-    ["zh-Hant", "下載更新"],
-  ]) {
-    let prompt;
-    const { client, events } = fixture([], {
-      tr: (text, values) => translate(locale, text, values),
-      ask: async (options) => {
-        prompt = options;
-        return false;
-      },
-    });
-    await client.check();
-    assert.equal(prompt.action, download);
-    assert.match(prompt.title, /Opensky 0\.10\.1/);
-    assert.match(prompt.text, /0\.6\.2/);
-    assert.deepEqual(events, []);
-  }
+test("manual update check stays in the app", async () => {
+  let prompt;
+  const { client, events } = fixture([], {
+    ask: async (options) => (prompt = options),
+  });
+  await client.check();
+  assert.match(prompt.text, /private build/i);
+  assert.deepEqual(events, []);
 });
 test("an active task blocks installation even if it starts inside the confirmation dialog", async () => {
   let n = 0;
@@ -168,7 +160,7 @@ test("a source build only opens the official release page", async () => {
   await client.check();
   assert.equal(
     target,
-    "https://github.com/saadkamal/opensky/releases/tag/v0.10.1",
+    "https://github.com/loktrishal-05/opensky/releases/tag/v0.10.1",
   );
   assert.deepEqual(events, ["View release"]);
 });
@@ -184,7 +176,7 @@ async function daily(answers = [], overrides = {}) {
   return { ...all, offers };
 }
 const address =
-  "https://github.com/saadkamal/opensky/releases/download/v0.10.1/";
+  "https://github.com/loktrishal-05/opensky/releases/download/v0.10.1/";
 test("a daily check downloads quietly and then offers a restart", async () => {
   const shown = [];
   const { client, events, engine, offers } = await daily([], {
@@ -238,7 +230,7 @@ test("a copy that can’t replace itself gets a link and no download", async () 
   await client.page();
   assert.equal(
     opened,
-    "https://github.com/saadkamal/opensky/releases/tag/v0.10.1",
+    "https://github.com/loktrishal-05/opensky/releases/tag/v0.10.1",
   );
 });
 test("Check now on a packaged copy that can’t install offers only the release page", async () => {
@@ -253,7 +245,7 @@ test("Check now on a packaged copy that can’t install offers only the release 
   await client.check();
   assert.deepEqual(events, ["View release", "View release"]);
   assert.deepEqual(opened, [
-    "https://github.com/saadkamal/opensky/releases/tag/v0.10.1",
+    "https://github.com/loktrishal-05/opensky/releases/tag/v0.10.1",
   ]);
   assert.equal(client.ready, undefined);
 });

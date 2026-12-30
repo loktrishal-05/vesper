@@ -77,6 +77,15 @@ test("anything Opensky can’t place asks first", () => {
   assert.equal(cost(press("enter", "none"), { app: null }), "unknown");
   assert.equal(cost(press("primary+alt+shift+enter"), {}), "send");
   assert.equal(cost(press("meta+x"), { app: browser }), "unknown");
+  // The instructions tell an AI to open unlisted Windows apps this way.
+  for (const [platform, kind] of [
+    ["win32", null],
+    ["darwin", "unknown"],
+    ["linux", "unknown"],
+  ])
+    assert.equal(cost(press("meta+s", "none"), { platform }), kind, platform);
+  assert.equal(cost(press("meta+s", "run"), { platform: "win32" }), "run");
+  assert.equal(cost(press("meta+r", "none"), { platform: "win32" }), "unknown");
 });
 
 test("Return runs commands in a terminal and sends in a chat", () => {

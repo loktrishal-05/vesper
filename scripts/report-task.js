@@ -75,24 +75,32 @@ const steps = [
 
 // A deterministic response for each screen, using only the control hints
 // Opensky sent with the picture. No model or network service is involved.
-async function modelTask(guard, run) {
+async function modelTask(guard, run, mission) {
   const names = [
+    ...(mission ? ["Include totals"] : []),
     "Include totals",
     "Preview report",
     "Save draft",
     "Draft saved",
+    ...(mission ? ["Draft saved"] : []),
   ];
   const seen = new Set();
   const replies = [];
+  const captures = [];
+  let round = 0;
   const client = new LocalVision(
     null,
     {
       provider: "ollama",
+      agentMode: mission ? "mission" : "quick",
       model: "fixture",
       arm() {},
       cancel() {},
       status() {},
-      frame: () => guard.read(),
+      frame: (_background, _working, fresh = false) => {
+        captures.push(fresh);
+        return guard.read();
+      },
       observe: (frame, share) => guard.observe(frame, share),
       bind: (frame) =>
         guard.bind(frame, (steps, check) => run(steps, (step) => step, check)),
@@ -106,11 +114,13 @@ async function modelTask(guard, run) {
       const { messages } = JSON.parse(body);
       const { images, content } = messages.at(-1);
       assert.equal(images.length, 1);
-      assert.ok(
-        images[0] && !seen.has(images[0]),
-        "A fresh screenshot must show the effect of each click",
+      const name = names[round++];
+      assert.ok(images[0]);
+      assert.equal(
+        seen.has(images[0]),
+        mission && (round === 2 || round === names.length),
+        "The screen must change only after input",
       );
-      const name = names[seen.size];
       seen.add(images[0]);
       const controls = JSON.parse(
         content.slice(content.indexOf("[["), content.indexOf("\n")),
@@ -118,10 +128,27 @@ async function modelTask(guard, run) {
       const matches = controls.filter((row) => row[1] === name);
       assert.equal(matches.length, 1, "Missing or ambiguous " + name);
       const [, , x, y] = matches[0];
+      const click = { action: "click", x, y, effect: "none" };
       const reply =
         name === "Draft saved"
-          ? { answer: "Saved", steps: [] }
-          : { answer: "", steps: [{ action: "click", x, y, effect: "none" }] };
+          ? mission
+            ? {
+                steps: [],
+                mission: {
+                  status: "done",
+                  doneWhen: ["Previewed totals and saved the draft"],
+                  evidence: "Draft saved is visible below Total 42",
+                  reply: "Saved",
+                },
+              }
+            : { answer: "Saved", steps: [] }
+          : {
+              answer: "",
+              steps: mission && round === 1 ? [click, click] : [click],
+            };
+      if (mission && round === 2) assert.match(content, /Nothing ran/);
+      if (mission && round === names.length)
+        assert.match(content, /Completion is not accepted yet/);
       return Response.json({
         done: true,
         message: { content: JSON.stringify(reply) },
@@ -133,7 +160,11 @@ async function modelTask(guard, run) {
       "Include the totals, preview the daily report and save a draft.",
     );
     assert.deepEqual(replies, ["Saved"]);
-    assert.equal(seen.size, names.length);
+    assert.equal(round, names.length);
+    assert.deepEqual(
+      captures,
+      names.map((_, i) => mission && i === names.length - 1),
+    );
   } finally {
     client.close();
   }
@@ -185,8 +216,8 @@ async function reportTask(contents, directory, folder) {
     const replay = (text, voice = false) =>
       workflow(text, { directory, guard, run, voice });
     try {
-      if (scenario === "model") {
-        await modelTask(guard, run);
+      if (scenario === "model" || scenario === "mission") {
+        await modelTask(guard, run, scenario === "mission");
       } else if (failure) {
         await assert.rejects(replay(command), failure);
       } else {
@@ -215,6 +246,7 @@ async function reportTask(contents, directory, folder) {
   try {
     await exercise(server ? "spoken and replay" : "typed and replay");
     await exercise("model");
+    await exercise("mission");
     await exercise("decline", /Action cancelled/);
     await exercise("stop", { name: "AbortError" });
     await exercise("replace", /The workflow target changed/);

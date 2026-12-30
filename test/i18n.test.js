@@ -158,7 +158,7 @@ test("translations keep the same gaps to fill in", () => {
 });
 test("data that is shown later is translated too", () => {
   const { tables } = require("../app/i18n");
-  const { services, chatModels } = require("../app/ai");
+  const { services, chatModels, antigravityModels } = require("../app/ai");
   const { trouble } = require("../app/trouble");
   const { examples } = require("../app/examples");
   const { permissions } = require("../app/permissions");
@@ -169,9 +169,11 @@ test("data that is shown later is translated too", () => {
     gnome.detail,
     gnome.screenDetail,
     other.detail,
-    ...[...services.flatMap((s) => s.models), ...chatModels].map(
-      (m) => m.detail,
-    ),
+    ...[
+      ...services.flatMap((s) => s.models),
+      ...chatModels,
+      ...antigravityModels,
+    ].map((m) => m.detail),
     ...examples.flatMap(([title, text]) => [title, text]),
   ];
   const messages = [];

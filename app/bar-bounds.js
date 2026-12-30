@@ -78,12 +78,22 @@ class BarBounds {
 // display with a smaller scale. The bar would get a strip below it there that
 // nobody sees and that still takes clicks. Electron rounds up by one.
 function trim(bar, { width, height }, scaleFactor, resize) {
-  if (bar.getBounds().height <= height + 1) return;
-  resize(
-    bar.getNativeWindowHandle(),
-    Math.ceil(width * scaleFactor),
-    Math.ceil(height * scaleFactor),
-  );
+  const bounds = bar.getBounds();
+  // Compare physical pixels if available. Electron's DIP getter can clamp
+  // 64 px (42.667 DIP) back to 43 DIP at 150% (reported 63 px once converted).
+  const pixels = bar.getPixels?.();
+  const wanted = {
+    width: Math.ceil(width * scaleFactor),
+    height: Math.ceil(height * scaleFactor),
+  };
+  if (
+    pixels &&
+    pixels.width === wanted.width &&
+    pixels.height === wanted.height
+  )
+    return;
+  if (!pixels && bounds.height <= height + 1) return;
+  resize(bar.getNativeWindowHandle(), wanted.width, wanted.height);
 }
 // The Dock or the taskbar took or gave back some room, for example for the icon
 // of an app that just opened. Nothing on the display moved, so clicks still

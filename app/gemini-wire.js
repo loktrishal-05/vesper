@@ -11,7 +11,7 @@ function prompt(preferences) {
   );
 }
 
-function google(key, model, preferences, tool = baseTool) {
+function google(key, model, preferences, tool = baseTool, mission = "") {
   return {
     url:
       "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" +
@@ -21,7 +21,7 @@ function google(key, model, preferences, tool = baseTool) {
       setup: {
         model: "models/" + model,
         generationConfig: { responseModalities: ["AUDIO"] },
-        systemInstruction: { parts: [{ text: prompt(preferences) }] },
+        systemInstruction: { parts: [{ text: prompt(preferences) + mission }] },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         realtimeInputConfig: {
@@ -107,11 +107,16 @@ function google(key, model, preferences, tool = baseTool) {
   };
 }
 
-function router(key, model, preferences, tool = baseTool) {
+function router(key, model, preferences, tool = baseTool, mission = "") {
   const item = (item) => ({ type: "conversation.item.create", item });
   const message = (part) =>
     item({ type: "message", role: "user", content: [part] });
   const respond = { type: "response.create" };
+  const image = (data) =>
+    message({
+      type: "input_image",
+      image_url: "data:image/jpeg;base64," + data,
+    });
   return {
     url:
       "wss://openrouter.ai/api/alpha/realtime?model=" +
@@ -123,7 +128,7 @@ function router(key, model, preferences, tool = baseTool) {
       session: {
         type: "realtime",
         output_modalities: ["audio"],
-        instructions: prompt(preferences),
+        instructions: prompt(preferences) + mission,
         tools: [tool],
         audio: {
           input: {
@@ -134,13 +139,13 @@ function router(key, model, preferences, tool = baseTool) {
       },
     }),
     audio: (audio) => ({ type: "input_audio_buffer.append", audio }),
-    image: (data) =>
-      message({
-        type: "input_image",
-        image_url: "data:image/jpeg;base64," + data,
-      }),
-    text: (text) => [message({ type: "input_text", text }), respond],
-    results: (calls, _data, finished = false) => [
+    image,
+    text: (text, data) => [
+      ...(data ? [image(data)] : []),
+      message({ type: "input_text", text }),
+      respond,
+    ],
+    results: (calls, data, finished = false) => [
       ...calls.map((c) =>
         item({
           type: "function_call_output",
@@ -148,6 +153,7 @@ function router(key, model, preferences, tool = baseTool) {
           output: c.response.output,
         }),
       ),
+      ...(data ? [image(data)] : []),
       ...(finished ? [] : [respond]),
     ],
     read(e) {

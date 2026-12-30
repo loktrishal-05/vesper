@@ -1,6 +1,7 @@
 // Only request/response vision connections can return a close-up as their
 // next (and only) image. The executor never accepts a zoom action.
 const { validate, modelTool, modelSteps } = require("./commands");
+const { checkPlan } = require("./controls/guard");
 
 const zoomInstructions =
   ' If a small target is unclear, inspect it first. Use zoom alone in steps, for example [{"action":"zoom","x":400,"y":300,"w":200,"h":150,"effect":"none"}]. Give the top left and size as whole numbers on the 0–1000 full screen. Keep w and h between 10 and 500 and the rectangle inside the screen. This only reads the screen. At most three close-ups per request.';
@@ -110,7 +111,7 @@ class View {
     this.count = 0;
   }
 
-  async read(current, box) {
+  async read(current, box, fresh = false) {
     const client = this.#client;
     // Drop the previous one-use binding before requesting any new image.
     const bound = this.#run;
@@ -146,7 +147,9 @@ class View {
       if (!matchesCrop(box, region, this.#bounds))
         throw Error("Invalid region");
     } else {
-      image = frame = await client.frame();
+      image = frame = await (fresh
+        ? client.frame(false, false, true)
+        : client.frame());
       if (!current()) return;
       if ((client.bind && !frame) || (client.zoom && !inline(frame)))
         throw Error("Missing screen image.");
@@ -202,6 +205,18 @@ class View {
 
   forComparison(steps) {
     return this.#run?.forComparison?.(steps) ?? steps;
+  }
+
+  missionCall(mission, parsed, act = (steps) => this.act(steps)) {
+    return mission.run(parsed, {
+      resolve: (steps) => {
+        const next = this.resolve(steps);
+        if (next.steps) checkPlan(next.steps);
+        return next;
+      },
+      compare: (steps) => this.forComparison(steps),
+      act,
+    });
   }
 
   // Whether those steps may come again, because they weren't sent. See lookAgain

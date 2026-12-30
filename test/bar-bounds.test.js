@@ -290,3 +290,25 @@ test("the bar keeps its height on a display with a smaller scale", () => {
     assert.equal(asked.length, sizes.length);
   }
 });
+
+test("a 150% DIP height of 43 is corrected from 64 physical pixels without a second resize", () => {
+  const calls = [];
+  const bar = {
+    getPixels: () => ({ width: 360, height: 64 }),
+    getBounds: () => ({ x: 0, y: 7, width: 240, height: 43 }),
+    getNativeWindowHandle: () => "bar",
+  };
+  trim(bar, { x: 0, y: 7, width: 240, height: 42 }, 1.5, (...args) =>
+    calls.push(args),
+  );
+  assert.deepEqual(calls, [["bar", 360, 63]]);
+  bar.getPixels = () => ({ width: 360, height: 63 });
+  trim(bar, { x: 0, y: 7, width: 240, height: 42 }, 1.5, (...args) =>
+    calls.push(args),
+  );
+  assert.deepEqual(
+    calls,
+    [["bar", 360, 63]],
+    "exact native extent needs no extra resize",
+  );
+});

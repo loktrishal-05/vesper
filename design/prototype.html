@@ -676,7 +676,8 @@
         overflow: hidden;
       }
       #dock > .bar:hover .gearb,
-      #dock > .bar:focus-within .gearb {
+      #dock > .bar:focus-within .gearb,
+      #dock > .bar.idle:has(.ask1:not(:placeholder-shown)) .gearb {
         width: 30px;
         margin-left: 0;
         opacity: 1;
@@ -3767,7 +3768,10 @@
           if (S.mode === "settings") $("#menu").hidden = true;
           ({
             hidden: () => dock(),
-            idle: () => dock(bar("idle", "", { gear: 1 })),
+            idle: () => {
+              dock(bar("idle", "", { gear: 1, close: "hidden" }));
+              $('#dock [data-m="hidden"]').classList.add("gearb");
+            },
             listen() {
               dock(bar("listen"));
               talk = true;
@@ -4292,14 +4296,14 @@
         switch() {
           return page(
             "Switch AI",
-            `${link("ChatGPT", "Uses the plan you already have", "", 'data-go="chatgpt"')}${link("On " + here(), "Private and free. One 1.9 GB download.", "", 'data-go="local"')}${S.ai !== "OpenRouter" ? link("OpenRouter", "Key from OPENROUTER_API_KEY", "", 'data-a="useRouter"') : ""}${link("API key", "OpenAI, Google, OpenRouter, Vercel and more", "", 'data-go="key"')}${link("Your own server", "On your network or online", "", 'data-go="server"')}<p class="tip">Your current AI stays connected until the new one works.</p>`,
+            `${link("ChatGPT", "Uses the plan you already have", "", 'data-go="chatgpt"')}${link("Antigravity", "Uses the plan you already have", "")}${link("On " + here(), "Private and free. One 1.9 GB download.", "", 'data-go="local"')}${S.ai !== "OpenRouter" ? link("OpenRouter", "Key from OPENROUTER_API_KEY", "", 'data-a="useRouter"') : ""}${link("API key", "OpenAI, Google, OpenRouter, Vercel and more", "", 'data-go="key"')}${link("Your own server", "On your network or online", "", 'data-go="server"')}<p class="tip">Your current AI stays connected until the new one works.</p>`,
             "ai",
           );
         },
         voice() {
           return page(
             "Voice",
-            `${line("Voice", S.voice ? "Say it instead of typing" : "You can still type", sw(S.voice, "voice", "Voice"))}${link("Language", ["Automatic", "English", "日本語", "Español", "العربية"][S.set.lang || 0], "", 'data-pg="lang"')}${line("Start listening when Opensky opens", "", sw(S.set.auto !== false, "auto", "Start listening when Opensky opens"))}${
+            `${line("Voice", S.voice ? "Say it instead of typing" : "You can still type", sw(S.voice, "voice", "Voice"))}${link("Language", ["Automatic", "English", "日本語", "Español", "العربية"][S.set.lang || 0], "", 'data-pg="lang"')}${line("Start listening when Opensky opens", "", sw(S.set.auto !== false, "auto", "Start listening when Opensky opens"))}${line("Read answers aloud", "With a voice on " + here(), sw(S.set.speak, "speak", "Read answers aloud"))}${
               S.ai === "ChatGPT"
                 ? line(
                     `Turn speech into text on ${here()}`,
@@ -4409,9 +4413,21 @@
           );
         },
         more() {
+          const mode = line(
+            "Task mode",
+            "More checks. May cost more.",
+            seg(
+              "agentMode",
+              [
+                ["quick", "Quick"],
+                ["mission", "Mission"],
+              ],
+              S.set.agentMode || "quick",
+            ),
+          );
           return page(
             "More",
-            `${link("What you can say", "Quick commands that skip your AI", "", 'data-pg="cmds"')}${link("Instructions", "How Opensky should work with you", "", 'data-pg="inst"')}${line("One window only", S.set.one ? "Focus the window, open the bar with your shortcut and type “use this window”." : "Keep other windows out of view.", sw(S.set.one, "one", "One window only"))}${line("Slower mouse", "So you can follow along", sw(S.set.slow, "slow", "Slower mouse"))}${line("Share button names", "Helps your AI find things. Names can include private text.", sw(S.set.names, "names", "Share button names"))}${link("Updates", "Up to date", "", 'data-pg="upd"')}${link("Set up again", "", "", 'data-go="welcome"')}`,
+            `${link("What you can say", "Quick commands that skip your AI", "", 'data-pg="cmds"')}${link("Instructions", "How Opensky should work with you", "", 'data-pg="inst"')}${mode}${line("One window only", S.set.one ? "Focus the window, open the bar with your shortcut and type “use this window”." : "Keep other windows out of view.", sw(S.set.one, "one", "One window only"))}${line("Slower mouse", "So you can follow along", sw(S.set.slow, "slow", "Slower mouse"))}${line("Share button names", "Helps your AI find things. Names can include private text.", sw(S.set.names, "names", "Share button names"))}${link("Updates", "", "", 'data-pg="upd"')}${link("Set up again", "", "", 'data-go="welcome"')}`,
           );
         },
         cmds() {
@@ -4634,6 +4650,11 @@
           `<span>Encrypted on ${here()}. Only ever sent to ${m ? m[1] : "the service it belongs to"}, never to us.</span>`;
         $("#tag").innerHTML = m ? `<i class="st ok"></i>${m[1]}` : "";
         $("#nx").disabled = true;
+        if (v.startsWith("sk-ant-")) {
+          $("#kb").innerHTML =
+            '<div class="from">For Claude, choose Connect your own server and use https://api.anthropic.com/v1 with an Anthropic API key.</div>';
+          return;
+        }
         if (m) {
           S.prov = m[1];
           return models(m[2]);

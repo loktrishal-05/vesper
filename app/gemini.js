@@ -1,12 +1,20 @@
 const WebSocket = require("ws");
 const { isDeepStrictEqual } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
-const { validate, local, modelTool, modelSteps } = require("./commands");
+const {
+  validate,
+  local,
+  modelTool,
+  modelSteps,
+  UnsupportedCommand,
+} = require("./commands");
+const { checkPlan } = require("./controls/guard");
 const { matchLabel, readWords } = require("./pointing");
 const { isLoud } = require("./speech");
 const { google, router } = require("./gemini-wire");
 const { liveModels } = require("./providers");
 const { googleLocationError } = require("./trouble");
+const { Mission, instructionsFor } = require("./mission");
 
 const jpeg = "data:image/jpeg;base64,";
 const frameInterval = 1000;
@@ -69,12 +77,12 @@ class ScreenStream {
     this.controller.abort();
     this.previous = null;
   }
-  async update(inline = false) {
+  async update(inline = false, fresh = false) {
     const { signal } = this.controller;
     while (this.reading) await this.reading;
     if (signal.aborted) return;
     clearTimeout(this.timer);
-    this.reading = this.capture(signal, inline);
+    this.reading = this.capture(signal, inline, fresh);
     try {
       return await this.reading;
     } finally {
@@ -86,8 +94,8 @@ class ScreenStream {
         );
     }
   }
-  async capture(signal, inline) {
-    let frame = await this.frame(this.continuous);
+  async capture(signal, inline, fresh) {
+    let frame = await this.frame(this.continuous, fresh);
     // Matching pixels on two screens don't make them the same target.
     const unchanged = () =>
       this.previous === frame && this.version === this.displayVersion();
@@ -141,6 +149,7 @@ class Gemini {
       this.model,
       this.preferences,
       modelTool(this),
+      instructionsFor(this),
     );
     this.rate = this.wire.rate;
     this.seen = new Set();
@@ -269,7 +278,10 @@ class Gemini {
           this.finishConnect = null;
           this.screen = new ScreenStream(
             // Whether somebody asked for something, or it's only listening.
-            (background) => this.frame(background, !!this.turn),
+            (background, fresh) =>
+              fresh
+                ? this.frame(background, !!this.turn, true)
+                : this.frame(background, !!this.turn),
             (data) => this.send(this.wire.image(data)),
             (e) => fail(e.message),
             this.displayVersion,
@@ -311,12 +323,13 @@ class Gemini {
       if (this.loud >= 4) this.barge();
     }
   }
-  begin() {
+  begin(text) {
     this.turn?.controller.abort();
     const turn = (this.turn = {
       rounds: 0,
       reply: "",
       controller: new AbortController(),
+      mission: Mission.start(this, text, "gemini"),
     });
     this.loud = 0;
     this.arm();
@@ -346,11 +359,11 @@ class Gemini {
   }
   async ask(text) {
     if (this.closed) return;
-    const turn = this.begin();
+    const turn = this.begin(text);
     turn.preparing = true;
     await this.connect();
     if (this.turn !== turn) return;
-    const data = await this.screen.update(this.direct);
+    const data = await this.screen.update(this.direct || !!turn.mission);
     if (this.turn !== turn) return;
     if (!this.screen.previous?.startsWith(jpeg))
       throw Error("Gemini Live needs a JPEG screen frame.");
@@ -359,6 +372,7 @@ class Gemini {
     const hint = this.observe && (await this.observe(frame));
     if (this.turn !== turn) return;
     turn.invoke = this.bind?.(frame);
+    turn.mission?.observe(frame, this.screen.version);
     turn.observed = true;
     turn.preparing = false;
     for (const message of this.wire.text(
@@ -440,6 +454,7 @@ class Gemini {
         ? (turn.heard || "") + e.transcript
         : e.transcript;
       this.expect(turn, turn.heard);
+      turn.mission?.setGoal(turn.heard);
     }
     if (e.visible && turn.written !== null) {
       const text = (turn.written ?? "") + e.visible;
@@ -449,9 +464,14 @@ class Gemini {
       if (this.direct && turn.reply && turn.reply.length < spacingLimit)
         (turn.splits ??= new Set()).add(turn.reply.length);
       turn.reply += e.delta;
-      this.status(turn.reply);
+      if (!turn.mission) this.status(turn.reply);
       // Audio playback can outlast the transcript by more than a second.
-      if (!turn.previewed && !turn.rounds && turn.reply.trim()) {
+      if (
+        !turn.mission &&
+        !turn.previewed &&
+        !turn.rounds &&
+        turn.reply.trim()
+      ) {
         turn.previewed = true;
         this.preview?.(turn.reply);
       }
@@ -466,6 +486,21 @@ class Gemini {
         return;
       }
       if (turn.pending) return;
+      if (turn.mission && !(turn.builtin || turn.target)) {
+        if (++turn.rounds >= turn.mission.limit)
+          throw Error("Paused. Ask to continue.");
+        const { feedback } = turn.mission.claimText();
+        turn.preparing = true;
+        const shot = await this.missionScreen(turn, true);
+        if (this.turn !== turn) return;
+        turn.preparing = false;
+        for (const message of this.wire.text(
+          [feedback, shot.hint].filter(Boolean).join("\n"),
+          shot.data,
+        ))
+          this.send(message);
+        return;
+      }
       turn.controller.abort();
       this.turn = null;
       clearTimeout(this.timer);
@@ -482,11 +517,15 @@ class Gemini {
   async execute(turn, calls) {
     if (calls.every((c) => this.seen.has(c.id))) return;
     const single = !!(turn.builtin || turn.target);
+    if (turn.mission && !single) return this.executeMission(turn, calls);
     if (single && turn.pending) return;
-    if (turn.pending || turn.rounds + calls.length > 20)
+    if (turn.rounds + calls.length > 20)
       throw Error("Paused. Ask to continue.");
+    if (turn.pending) return this.tooEarly(turn, calls);
     const ids = new Set();
-    const batches = calls.map((c) => {
+    const corrections = [];
+    const batches = [];
+    for (const c of calls) {
       if (
         c.name !== "desktop" ||
         typeof c.id !== "string" ||
@@ -496,8 +535,32 @@ class Gemini {
       )
         throw Error("Invalid Gemini Live tool call.");
       ids.add(c.id);
-      return modelSteps(c.args?.steps, this, single ? null : turn.invoke);
-    });
+      try {
+        const steps = modelSteps(
+          c.args?.steps,
+          this,
+          single ? null : turn.invoke,
+        );
+        batches.push(this.bind && !single ? checkPlan(steps) : steps);
+      } catch (error) {
+        if (
+          single ||
+          !(error instanceof UnsupportedCommand) ||
+          (turn.corrections || 0) >= 2
+        )
+          throw error;
+        corrections.push({
+          id: c.id,
+          name: "desktop",
+          response: {
+            output:
+              "Nothing ran in this call. " +
+              error.message +
+              (error.hint ? ". " + error.hint : ""),
+          },
+        });
+      }
+    }
     if (this.bind && !single && batches.length > 1)
       throw Error("Paused · Waiting for a new screen.");
     if (!this.screen.previous)
@@ -507,6 +570,45 @@ class Gemini {
       turn.requestVersion !== this.screen.displayVersion()
     )
       throw Error("Paused · The target changed. Ask again.");
+    if (corrections.length) {
+      // Do not run any step in a turn that mixed in an unsupported command.
+      turn.corrections = (turn.corrections || 0) + 1;
+      turn.pending = ids;
+      turn.toolTurn = this.direct;
+      turn.rounds += calls.length;
+      for (const id of ids) this.seen.add(id);
+      const results = calls.map(
+        (c) =>
+          corrections.find((entry) => entry.id === c.id) || {
+            id: c.id,
+            name: "desktop",
+            response: {
+              output:
+                "Nothing ran in this batch because another step was unsupported. Retry with supported steps only.",
+            },
+          },
+      );
+      try {
+        this.arm();
+        const data = await this.screen.update(this.direct);
+        if (this.turn !== turn) return;
+        const frame = this.screen.previous;
+        const hint = this.observe && (await this.observe(frame));
+        if (this.turn !== turn) return;
+        turn.invoke = this.bind?.(frame);
+        // The new picture and its names are what the next call is about.
+        turn.observed = true;
+        if (turn.early) results.push(...turn.early.splice(0));
+        if (hint) results.at(-1).response.output += "\n" + hint;
+        turn.pending = null;
+        this.deadline(turn);
+        for (const message of this.wire.results(results, data))
+          this.send(message);
+      } catch (e) {
+        if (this.turn === turn) throw e;
+      }
+      return;
+    }
     if (single) {
       const first = batches[0][0];
       if (turn.builtin) {
@@ -567,6 +669,7 @@ class Gemini {
           ? "This action already ran. The duplicate was skipped. Stop and wait for a new request."
           : await (this.bind ? turn.invoke(input) : this.act(input));
         if (this.turn !== turn) return;
+        turn.corrections = 0;
         if (turn.invoke?.unsent?.()) {
           // Nothing ran, so it isn't done, and the same call isn't a repeat.
           if (single) throw Error("Paused · The target changed. Ask again.");
@@ -597,6 +700,7 @@ class Gemini {
       const hint = this.observe && (await this.observe(frame));
       if (this.turn !== turn) return;
       turn.invoke = this.bind?.(frame);
+      if (turn.early) results.push(...turn.early.splice(0));
       if (hint) results.at(-1).response.output += "\n" + hint;
       turn.pending = null;
       this.deadline(turn);
@@ -604,6 +708,110 @@ class Gemini {
         this.send(message);
     } catch (e) {
       if (this.turn === turn) throw e;
+    }
+  }
+  async missionScreen(turn, fresh) {
+    this.arm();
+    const data = await this.screen.update(true, fresh);
+    if (this.turn !== turn) return;
+    const frame = jpeg + data;
+    const hint = this.observe && (await this.observe(frame));
+    if (this.turn !== turn) return;
+    turn.invoke = this.bind?.(frame);
+    turn.observed = true;
+    turn.mission.observe(frame, this.screen.version);
+    return { data, hint };
+  }
+
+  async executeMission(turn, calls) {
+    const { mission } = turn;
+    if (turn.rounds + calls.length > mission.limit)
+      throw Error("Paused. Ask to continue.");
+    if (turn.pending) return this.tooEarly(turn, calls);
+    const [call] = calls;
+    if (
+      calls.length !== 1 ||
+      call.name !== "desktop" ||
+      typeof call.id !== "string" ||
+      !call.id ||
+      this.seen.has(call.id)
+    )
+      throw Error("Invalid Gemini Live tool call.");
+    if (
+      turn.requestFrame &&
+      turn.requestVersion !== this.screen.displayVersion()
+    )
+      throw Error("Paused · The target changed. Ask again.");
+    turn.pending = new Set([call.id]);
+    turn.toolTurn = this.direct;
+    turn.rounds++;
+    this.seen.add(call.id);
+    try {
+      if (!turn.observed) {
+        const frame = turn.requestFrame ?? this.screen.previous;
+        turn.requestFrame = null;
+        await this.observe?.(frame, false);
+        if (this.turn !== turn) return;
+        turn.invoke = this.bind?.(frame);
+        mission.observe(frame, turn.requestVersion ?? this.screen.version);
+      }
+      const result = await mission.run(call.args, {
+        resolve: (steps) => ({
+          steps: checkPlan(modelSteps(steps, this, turn.invoke)),
+        }),
+        compare: (steps) => turn.invoke?.forComparison?.(steps) ?? steps,
+        act: (steps) => (this.bind ? turn.invoke(steps) : this.act(steps)),
+      });
+      if (this.turn !== turn) return;
+      const results = [
+        {
+          id: call.id,
+          name: "desktop",
+          response: { output: result.feedback || "Mission ended." },
+        },
+      ];
+      const shot = result.done
+        ? {}
+        : await this.missionScreen(turn, result.verify);
+      if (this.turn !== turn) return;
+      if (turn.early) results.push(...turn.early.splice(0));
+      if (shot.hint) results.at(-1).response.output += "\n" + shot.hint;
+      turn.pending = null;
+      turn.reply = "";
+      turn.written = undefined;
+      turn.splits = undefined;
+      for (const message of this.wire.results(results, shot.data, result.done))
+        this.send(message);
+      if (result.done) {
+        turn.controller.abort();
+        this.turn = null;
+        clearTimeout(this.timer);
+        this.done(result.answer);
+        this.renewIfIdle();
+      } else this.deadline(turn);
+    } catch (error) {
+      if (this.turn === turn) throw error;
+    }
+  }
+  // Live can send the next call while the last one still runs. It chose that
+  // from an old picture, so it never runs. The answer goes out with the result
+  // and the picture of the call before it.
+  tooEarly(turn, calls) {
+    for (const { id, name } of calls) {
+      if (name !== "desktop" || typeof id !== "string" || !id)
+        throw Error("Invalid Gemini Live tool call.");
+      if (this.seen.has(id)) continue;
+      this.seen.add(id);
+      turn.pending.add(id);
+      turn.rounds++;
+      (turn.early ??= []).push({
+        id,
+        name,
+        response: {
+          output:
+            "Nothing ran in this call, because the call before it wasn’t finished. Look at the new picture and call again if it’s still needed. One call at a time.",
+        },
+      });
     }
   }
   barge() {

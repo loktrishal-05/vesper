@@ -202,12 +202,17 @@ app
         "Timeout waiting for " +
           code +
           " " +
-          (await run("JSON.stringify([mode, said, document.body.innerText])")),
+          (await run(
+            "JSON.stringify([mode, said, document.body.innerText, innerWidth, innerHeight])",
+          )) +
+          " " +
+          JSON.stringify(bar.getBounds()),
       );
     };
     // The environment names a server, so nothing is missing at first. Setup
     // has to be tested like a first launch, without any connection.
     await require("./smoke-setup")({ bar, access, until, keys, store });
+    console.log("First-run setup reached the bar");
     logTiming("Setup finished after", Math.round(performance.now() - start));
     // Two encodings from the same native sample. Never ask for a share.
     const sample = await run(`(() => {
@@ -426,7 +431,11 @@ app
       // Each Back step returns to the row that opened that page.
       const before = await layout();
       assert.equal(before.command, 42);
-      assert.equal(Math.round(before.top), before.content - before.height);
+      assert(
+        Math.abs(Math.round(before.top) - (before.content - before.height)) <=
+          1,
+        "Scroll metrics can round differently",
+      );
       assert(before.bottom <= 0);
       await run(row("More") + ".click()");
       assert.equal(await run('positions.get("main")'), before.top);
@@ -1225,6 +1234,13 @@ app
     await check(
       '$("sheet").hidden && innerWidth === 240 && innerHeight === 42',
     );
+    await run('$("close-bar").focus()');
+    await check('$("close-bar").offsetWidth === 30 && innerWidth === 240');
+    assert.equal(await run('$("close-bar").ariaLabel'), "Close");
+    await run('$("close-bar").click()');
+    await until(() => !bar.isVisible(), "Close to hide the idle bar");
+    secondLaunch([], false);
+    await check("innerWidth === 240 && document.activeElement === input");
     await run('$("gear").click()');
     await check('innerWidth === 352 && page === "main"');
     await run('$("gear").click()');

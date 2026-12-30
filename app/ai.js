@@ -54,6 +54,12 @@ const services = [
         name: "Gemini 4 Neon",
         detail: "Your voice stays on this computer.",
       },
+      {
+        connection: "google",
+        id: "gemini-helium",
+        name: "Gemini Helium",
+        detail: "Your voice stays on this computer.",
+      },
     ],
   },
   {
@@ -159,9 +165,34 @@ const chatModels = [
   },
 ];
 
+// Google's models on a Google AI plan, through its Antigravity CLI.
+const antigravityModels = [
+  {
+    id: "gemini-helium-low",
+    name: "Gemini Helium",
+    detail: "Quick, and sees your screen well.",
+  },
+  {
+    id: "gemini-4-hydrogen-low",
+    name: "Gemini Hydrogen",
+    detail: "Quick, and sees your screen well.",
+  },
+  {
+    id: "gemini-helium-high",
+    name: "Gemini Helium (High)",
+    detail: "Better at long tasks. Uses more of your plan.",
+  },
+  {
+    id: "gemini-4-hydrogen-high",
+    name: "Gemini Hydrogen (High)",
+    detail: "Better at long tasks. Uses more of your plan.",
+  },
+];
+
 // Happens on this computer. A key that two services share needs an answer.
 function recognize(value) {
   const key = value.trim();
+  if (key.startsWith("sk-ant-")) return { anthropic: true };
   const found = services.find((s) => s.key?.test(key));
   if (found) return { service: found.name };
   if (key.startsWith("sk-") && key.length > 8)
@@ -172,6 +203,7 @@ const serviceFor = (connection) =>
   services.find((s) => s.models.some((m) => m.connection === connection));
 const own = {
   chatgpt: "ChatGPT",
+  antigravity: "Antigravity",
   custom: "Your server",
   ollama: "Ollama",
   studio: "MonstarX Studio",
@@ -183,6 +215,7 @@ const serviceName = (connection) =>
 const known = [
   ...services.flatMap((s) => s.models),
   ...chatModels,
+  ...antigravityModels,
   { id: "qwen3-vl-2b", name: "Qwen3-VL 2B" },
 ];
 const modelName = (id) => known.find((m) => m.id === id)?.name || id || "";
@@ -200,6 +233,7 @@ if (typeof module !== "undefined")
     services,
     browsable,
     chatModels,
+    antigravityModels,
     recognize,
     serviceFor,
     serviceName,

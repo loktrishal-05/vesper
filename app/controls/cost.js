@@ -158,6 +158,8 @@ function key(step, app, platform) {
   const chord = step.text.toLowerCase();
   if (chord === "enter" || chord === "space") return submits(step, app);
   if (chord === "shift+enter") return null;
+  // Windows Search only opens. What is typed or chosen there is checked itself.
+  if (platform === "win32" && chord === "meta+s") return null;
   if (/\+enter$/.test(chord)) return "send";
   if (/(?:^|\+)(?:delete|backspace)$/.test(chord)) {
     if (chord === "backspace") return null;

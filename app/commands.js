@@ -1,4 +1,5 @@
 const { quickCommand, withoutTrailingPunctuation } = require("./languages");
+const { missionSchema } = require("./mission");
 const { shortcut } = require("./shortcuts");
 const { windowsApps } = require("./windows-apps");
 const folders = ["desktop", "downloads", "documents", "pictures", "videos"];
@@ -52,9 +53,13 @@ function appName(text) {
 }
 // Keep the initial instructions and first-call correction in sync.
 const openHint =
-  "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app.";
+  "Use open only for listed app and folder names. It cannot search. For an unlisted app, " +
+  (process.platform === "win32"
+    ? "press meta+s, type its name, check the results on the new screen, then open the exact match."
+    : "use a clearly identified icon on the current screen or explain the limitation.") +
+  " Never substitute a different app.";
 const shortcutHint =
-  "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone.";
+  "Use press for one key or chord such as down, enter, primary+l, primary+r, primary+w, primary+c or meta+s. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone. Function keys (F1–F12, such as f5 or alt+f4) are not supported; click the visible button instead.";
 
 // Every desktop driver accepts these chords.
 const chordPattern =
@@ -298,7 +303,7 @@ const maxSteps = 8;
 const tool = {
   type: "function",
   name: "desktop",
-  description: `Perform 1–${maxSteps} ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. For copy_region give x, y, w and h of the requested image. To copy text, use the app's Copy command. Inspect the new screen before the next batch.`,
+  description: `Perform 1–${maxSteps} ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. For copy_region give x, y, w and h of the requested image. To copy text, use the app's Copy command. Only the first action in a call can be a click, because the screen may change after it. Use the keyboard for the rest: to fill in a form, click the first box, type, press tab and type again for the boxes after it, all in one call. In a list box, type the start of the choice. Click tick boxes and buttons in later calls, one per call, not with space or enter. Inspect the new screen before the next batch.`,
   parameters: {
     type: "object",
     required: ["steps"],
@@ -363,11 +368,13 @@ const supportsReferences = (client) =>
   client?.controlRefs === true &&
   typeof client.observe === "function" &&
   typeof client.bind === "function";
+const referenceHint =
+  "Use click_control only as the single step of a call, with an exact ref from the latest list and no coordinates. For anything without a ref, use click with x and y.";
 const usesReference = (s) =>
   s?.action === "click_control" || (s != null && Object.hasOwn(s, "ref"));
 function referenceStep(steps) {
-  // A misplaced reference isn't an ordinary batch-size mistake. It must
-  // never trigger the provider's automatic correction of malformed lists.
+  // A misplaced reference isn't an ordinary batch-size mistake. Nothing in its
+  // list may run. A service that can correct a plan has to make a new one.
   if (usesReference(steps)) throw Error("Unsupported action");
   if (!Array.isArray(steps) || !steps.some(usesReference)) return null;
   const [step] = steps;
@@ -379,7 +386,7 @@ function referenceStep(steps) {
     !effects.includes(step.effect) ||
     Object.keys(step).some((k) => !["action", "ref", "effect"].includes(k))
   )
-    throw Error("Unsupported action");
+    throw new UnsupportedCommand("Unsupported action", referenceHint);
   return step;
 }
 function modelSteps(steps, client, binding) {
@@ -390,7 +397,8 @@ function modelSteps(steps, client, binding) {
 }
 function modelTool(client, zoomInstructions = "") {
   const refs = supportsReferences(client);
-  if (!refs && !zoomInstructions) return tool;
+  const mission = client?.agentMode === "mission";
+  if (!refs && !zoomInstructions && !mission) return tool;
   const { steps } = tool.parameters.properties;
   const { action } = steps.items.properties;
   const properties = {
@@ -408,11 +416,21 @@ function modelTool(client, zoomInstructions = "") {
   }
   return {
     ...tool,
-    description: tool.description + zoomInstructions,
+    description:
+      tool.description +
+      zoomInstructions +
+      (mission
+        ? " In Mission mode, add mission to every call. Use status done or blocked with steps: [] to finish."
+        : ""),
     parameters: {
       ...tool.parameters,
       properties: {
-        steps: { ...steps, items: { ...steps.items, properties } },
+        steps: {
+          ...steps,
+          ...(mission ? { minItems: 0 } : {}),
+          items: { ...steps.items, properties },
+        },
+        ...(mission ? { mission: missionSchema() } : {}),
       },
     },
   };

@@ -1,3 +1,4 @@
+const { setTimeout: delay } = require("node:timers/promises");
 const { conversation } = require("./conversation");
 const { Speech, noTranscript } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
@@ -7,9 +8,12 @@ const {
   validate,
   maxSteps,
   InvalidStepCount,
+  UnsupportedCommand,
   LocalCommands,
 } = require("./commands");
 const { View, desktopTool } = require("./zoom");
+const { checkPlan } = require("./controls/guard");
+const { Mission, instructionsFor } = require("./mission");
 
 // This check only adds a hint to the displayed answer. Some gateways leave
 // a closing tool tag and an extra brace after the JSON. Never dispatch it.
@@ -68,6 +72,8 @@ function requestFailure(error) {
 const interrupted =
   "The user interrupted this before it was finished. Some of it may be done. Continue it only if the next request is about it.";
 class ChatCompletions {
+  static maxRounds = 20;
+
   constructor(key, callbacks, request = fetch) {
     Object.assign(this, callbacks);
     this.shortcuts ??= new LocalCommands();
@@ -137,8 +143,13 @@ class ChatCompletions {
         !audio &&
         this.history.at(-1)?.content !== interrupted &&
         conversation(text, this.history, this.preferences);
+      const mission = dialogue ? null : Mission.start(this, text);
       const messages = dialogue || [
-        { role: "system", content: instructions + "\n" + this.preferences },
+        {
+          role: "system",
+          content:
+            instructions + instructionsFor(this) + "\n" + this.preferences,
+        },
         ...this.history,
       ];
       const prompt = audio
@@ -150,45 +161,80 @@ class ChatCompletions {
       this.unfinished = { text };
       const seen = new Set();
       const view = new View(this);
-      let box, correctionRound;
-      for (let i = 0; i < 20; i++) {
+      let box,
+        feedback,
+        screenMessage,
+        verification = false,
+        correctionRound,
+        unsupportedCorrections = 0;
+      const maxRounds = mission?.limit ?? this.constructor.maxRounds;
+      const finish = (answer) => {
+        this.unfinished = null;
+        this.remember(text, answer);
+        this.done(answer);
+      };
+      for (let i = 0; i < maxRounds; i++) {
         // A correction keeps the original screen binding and input baseline.
         if (i !== correctionRound) this.arm();
         if (!dialogue && i !== correctionRound) {
           this.status("Looking…");
-          const shot = await view.read(() => !turn.signal.aborted, box);
+          const shot = await view.read(
+            () => !turn.signal.aborted,
+            box,
+            verification,
+          );
           if (turn.signal.aborted) return;
           const { image: url, hint, prompt: mode } = shot;
+          mission?.observe(url, this.displayVersion?.());
           const content = [
             i
               ? {
                   type: "text",
-                  text: mode || "Updated screen after your actions.",
+                  text:
+                    [mode, feedback].filter(Boolean).join("\n") ||
+                    "Updated screen after your actions.",
                 }
               : prompt,
             ...(hint ? [{ type: "text", text: hint }] : []),
             { type: "image_url", image_url: { url } },
           ];
-          messages.push({ role: "user", content });
+          screenMessage = { role: "user", content };
+          messages.push(screenMessage);
         }
         this.status("Thinking…");
         const requestSignal = AbortSignal.any([
           turn.signal,
           AbortSignal.timeout(90000),
         ]);
-        const res = await this.request(endpoint, {
-          method: "POST",
-          redirect: "error",
-          signal: requestSignal,
-          headers: {
-            ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
-            "Content-Type": "application/json",
-            ...this.constructor.headers,
-          },
-          body: JSON.stringify(this.payload(messages, dialogue)),
-        }).catch((e) => {
-          throw Error(this.failure(e));
-        });
+        const retryStatuses = this.constructor.retryStatuses;
+        const body = this.encode(messages, dialogue);
+        let res;
+        for (let attempt = 0; ; attempt++) {
+          res = await this.request(endpoint, {
+            method: "POST",
+            redirect: "error",
+            signal: requestSignal,
+            headers: {
+              ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
+              "Content-Type": "application/json",
+              ...this.constructor.headers,
+            },
+            body,
+          }).catch((e) => {
+            throw Error(this.failure(e));
+          });
+          if (retryStatuses?.includes(res.status) && attempt < 2) {
+            res.body?.cancel().catch(() => {});
+            await delay(attempt === 0 ? 600 : 1500, null, {
+              signal: requestSignal,
+            }).catch(() => {});
+            if (turn.signal.aborted) return;
+            if (requestSignal.aborted)
+              throw Error(this.failure(requestSignal.reason));
+            continue;
+          }
+          break;
+        }
         if (!res.ok)
           throw Error(
             {
@@ -206,7 +252,7 @@ class ChatCompletions {
           res,
           requestSignal,
           (partial) => {
-            if (!turn.signal.aborted) this.status(partial);
+            if (!mission && !turn.signal.aborted) this.status(partial);
           },
           label,
         );
@@ -215,6 +261,14 @@ class ChatCompletions {
         if (!message.tool_calls?.length) {
           if (typeof message.content !== "string" || !message.content.trim())
             throw Error("No answer from this model.");
+          if (mission) {
+            feedback = mission.claimText().feedback;
+            verification = true;
+            box = undefined;
+            screenMessage.content.splice(1);
+            messages.push(message);
+            continue;
+          }
           this.unfinished = null;
           this.remember(text, message.content);
           let answer = message.content;
@@ -243,10 +297,49 @@ class ChatCompletions {
         } catch {
           throw Error("Invalid tool arguments from " + label + ".");
         }
+        if (mission) {
+          const result = await view.missionCall(mission, parsed);
+          if (turn.signal.aborted) return;
+          if (result.done) return finish(result.answer);
+          // A rejected plan did not consume this binding. Allow one correction
+          // from the same image; dispatch still rechecks the original target.
+          const reuse = result.rejected && i !== correctionRound;
+          if (reuse) correctionRound = i + 1;
+          else box = result.box;
+          verification = result.verify === true;
+          feedback = undefined;
+          if (!reuse) screenMessage.content.splice(1);
+          messages.push(message, {
+            role: "tool",
+            tool_call_id: call.id,
+            content: reuse
+              ? result.feedback +
+                " Use the same screenshot for this correction."
+              : result.feedback,
+          });
+          continue;
+        }
         let next;
         try {
           next = view.resolve(parsed?.steps);
+          if (this.bind && next.steps) checkPlan(next.steps);
         } catch (error) {
+          if (
+            this.constructor.correctUnsupportedCommand &&
+            error instanceof UnsupportedCommand &&
+            unsupportedCorrections < 2
+          ) {
+            unsupportedCorrections++;
+            correctionRound = i + 1;
+            messages.at(-1).content.push({
+              type: "text",
+              text:
+                "Nothing ran in your last call. Do not repeat earlier actions. " +
+                error.message +
+                (error.hint ? ". " + error.hint : ""),
+            });
+            continue;
+          }
           if (
             !this.constructor.correctBatchSize ||
             correctionRound !== undefined ||
@@ -268,6 +361,7 @@ class ChatCompletions {
           ? "Read only. No input sent."
           : await view.act(next.steps);
         if (turn.signal.aborted) return;
+        unsupportedCorrections = 0;
         messages.at(-1).content.splice(1);
         messages.push(message, {
           role: "tool",
@@ -275,7 +369,7 @@ class ChatCompletions {
           content: result || "Executed",
         });
       }
-      throw Error("Paused after 20 steps.");
+      throw Error(`Paused after ${maxRounds} steps.`);
     } catch (e) {
       if (turn.signal.aborted) return;
       this.fail(
@@ -284,6 +378,9 @@ class ChatCompletions {
           : e.message,
       );
     }
+  }
+  encode(messages, dialogue) {
+    return JSON.stringify(this.payload(messages, dialogue));
   }
   // Services with another request format replace these two.
   payload(messages, dialogue) {
@@ -337,3 +434,4 @@ class ChatCompletions {
   }
 }
 module.exports = ChatCompletions;
+module.exports.interrupted = interrupted;

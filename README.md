@@ -27,15 +27,30 @@
 
 ## Download
 
-[Opensky 0.9.11](https://github.com/saadkamal/opensky/releases/tag/v0.9.11) · [SHA-256 checksums](https://github.com/saadkamal/opensky/releases/download/v0.9.11/SHA256SUMS) · [Build from source](#build-from-source)
+This is the **private `loktrishal-05/opensky` fork**. Only its owner can access it on GitHub. There is [no verified Windows installer release yet](https://github.com/loktrishal-05/opensky/releases): do not assume the upstream binaries include these fixes or are signed by this fork. [Installation and first launch](docs/install-windows.md) covers the exact local build, checksum, installer, shortcut, and cleanup. [Development setup](#build-from-source) is separate.
 
-| Desktop               | Download                                                                                                                                                                                                                       | First launch                                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| macOS · Apple Silicon | [**Mac installer (.dmg)**](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-mac-arm64.zip)       | Open the DMG and drag Opensky to Applications.                                                                           |
-| Windows · x64         | [**Windows installer (.exe)**](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-win-x64.zip) | Run Setup. For the ZIP, extract the whole folder and open `Opensky.exe`.                                                 |
-| Linux · x64           | [**AppImage**](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.9.11/Opensky-0.9.11-linux-x64.tar.gz)        | Install the [desktop tools](docs/linux.md) and make the AppImage executable. For tar.gz, extract it and run `./opensky`. |
+**Run from source on Windows:** install Git and Node.js 24, check out the private repository, and run the following in PowerShell from the project folder. Sign the source out before running it; installation scripts and Windows native helpers have not been compiled or independently audited. This launches a disposable local copy and calls no AI on startup.
 
-**The Mac and Windows downloads are signed.** Apple also notarized the Mac app and disk image.
+```powershell
+node scripts/check-lockfile.js
+npm ci --ignore-scripts
+npm start
+```
+
+**Install a packaged build:** build the installer with `npm run dist` in a disposable checkout before following the installer command. Verify it against the hash printed by the build. The packaged app installs per user and opens from the Start menu; the shortcut opens Electron directly, not a `.cmd` file.
+
+```powershell
+npm run dist
+# Check the resulting dist/Opensky-0.9.11-win-x64-Setup.exe against
+# dist/SHA256SUMS before installing it.
+npm run install:windows -- -Installer .\dist\Opensky-0.9.11-win-x64-Setup.exe -Sha256 '<hash>'
+```
+
+The local installer is **not code-signed**: Windows can display an unknown-publisher warning. Do not bypass your security settings for an unverified file. The private build does not auto-update or fetch upstream binaries; repeat the verified build or a reviewed download when updating, without replacing your saved preferences. A public fork release, once published, is not an automatic-update source for opaque private builds. To install from Releases after a successful private build, log in as the owner and use that release's installer and SHA-256 with the same command.
+
+**Connections:** use the computer's **Settings → Your AI** for ChatGPT, Antigravity, a compatible API endpoint, or optional on-device Qwen. You may run a compatible local model server on another device on your network, but the model server's owner must bind it to the LAN securely, and Opensky needs the correct server URL and port. Unencrypted HTTP is only accepted on private networks; prefer HTTPS. This is **not remote desktop access**. Opensky's Windows microphone, screen and clicks belong to that computer, and its browsing window runs on that computer. Another device does not become a remote control. All four connection types are not automatically free or configured; check each provider's plan and the [privacy rules](SECURITY.md#what-leaves-your-computer).
+
+**Source history:** the [upstream Opensky project](https://github.com/saadkamal/opensky) continues separately. Upstream links are attribution and reference documentation, not claims that their builds are private or carry these changes.
 
 **Updating from 0.8.0 or earlier?** Your AI, keys and settings stay. The app looks different and setup is new, so you may want to run **Settings → More → Set up again**. Leave Smart App Control enabled on Windows.
 
@@ -49,13 +64,11 @@
 
 **Using niri or Sway?** Try the [experimental mode](docs/linux.md#niri-and-sway) for `scroll`, `screenshot`, `open` and `label` on one active display. Keyboard commands, voice and model requests are disabled.
 
-### Updates
+### Updates and work status
 
-Opensky keeps itself up to date. Once a day, it gets new versions from GitHub in the background, about 130 to 190 MB each, and installs them when you quit. If you’d rather not wait, press **Restart** when the bar says an update is ready. It never restarts by itself. Before the first check, a message tells you about this and lets you turn it off. You can change it under **Settings → More → Updates**, or choose **Check for updates** there or in the menu bar or tray.
+**This private build updates manually.** The daily update scheduler is disabled, and the private repository's Release pages require the owner's GitHub login. It never falls back to public upstream downloads. Check for updates shows the manual path instead of contacting a feed. Reinstall a reviewed local build or private release manually; it does not need automatic update access. Signing remains a separate release task.
 
-On 0.9.0 or earlier, choose **Check for updates** once to get this. If you’re on Windows 0.6.0, quit Opensky from the tray and run the latest installer once.
-
-Keep the AppImage in a folder you can write to. The Windows ZIP, the Linux archive and an app that runs from the disk image can’t replace themselves, so Opensky shows you a link to the new version.
+**Checked locally:** fake-provider checks cover Antigravity reuse, low-thinking configuration, unreadable-reply correction, and a truncated turn that supplies no input. The bar has an idle Close control; the isolated Windows test verifies a single instance, a second launch, hiding and reopening. Approval checks still cover numbered selection, workflow steps and browser actions. The complete renderer smoke test reached first-run setup and stopped at a 43 vs 42 pixel bar assertion on Windows. **Not yet checked live:** a real voice-to-desktop request, the packaged installer, macOS/Linux and the remaining full smoke checks.
 
 ## Quick start
 
@@ -65,12 +78,12 @@ Open Opensky and follow setup. It tries your microphone, helps you choose an AI,
   <img src="docs/screenshots/setup-ai.png" width="640" alt="Choose your AI: use ChatGPT, keep it on this Mac, use an API key or connect your own server">
 </p>
 
-| Choose | What it means |
-| --- | --- |
-| **Use ChatGPT** | Sign in with the account you have. Requests count toward your plan. Best for most people. |
-| **Keep it on this Mac** or **this PC** | Private and free after one 1.9 GB download. Nothing you say or show leaves your computer. On Mac and Windows. |
-| **Use an API key** | Paste a key from OpenAI, Google, OpenRouter, Vercel, DeepSeek or TrustedRouter. Opensky recognizes whose it is. You pay that company. |
-| **Connect your own server** | Enter the address of Ollama, MonstarX Studio, LM Studio, vLLM, Azure OpenAI or anything else that speaks the OpenAI API. |
+| Choose                                 | What it means                                                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Use ChatGPT**                        | Sign in with the account you have. Requests count toward your plan. Best for most people.                                             |
+| **Keep it on this Mac** or **this PC** | Private and free after one 1.9 GB download. Nothing you say or show leaves your computer. On Mac and Windows.                         |
+| **Use an API key**                     | Paste a key from OpenAI, Google, OpenRouter, Vercel, DeepSeek or TrustedRouter. Opensky recognizes whose it is. You pay that company. |
+| **Connect your own server**            | Enter the address of Ollama, MonstarX Studio, LM Studio, vLLM, Azure OpenAI or anything else that speaks the OpenAI API.              |
 
 [More about each one](#choose-a-connection) · [Costs](#what-does-it-cost) · [Screenshots](#inside-opensky) · [What each company receives](SECURITY.md#what-leaves-your-computer)
 
@@ -140,7 +153,7 @@ Both apps let you control your desktop by voice or text. With Opensky, you choos
 | ---------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Desktop          | [macOS, Windows and Linux downloads](#download)                                                                       | ChatGPT desktop app for macOS 26 or later             |
 | Access           | Free under the [MIT license](LICENSE). Built-in commands need no account. Hosted models can cost extra.               | Eligible ChatGPT Pro plans and Business Premium seats |
-| Voice and screen | [Speech on your computer](docs/local.md), screenshots on demand, or a live conversation with Gemini or OpenAI                      | Live screen video and microphone audio in voice mode  |
+| Voice and screen | [Speech on your computer](docs/local.md), screenshots on demand, or a live conversation with Gemini or OpenAI         | Live screen video and microphone audio in voice mode  |
 | Models           | [ChatGPT, Gemini, OpenAI Realtime, OpenRouter, TrustedRouter, local models and compatible APIs](#choose-a-connection) | OpenAI models in ChatGPT                              |
 
 Skydive availability varies by region. See [OpenAI’s access guide](https://learn.chatgpt.com/docs/features/skydive) and [launch announcement](https://openai.com/index/meet-skydive/) for the December 2026 details.
@@ -190,11 +203,11 @@ All 20 warm scrolls went the right way in **262–271 ms**. I used generated spe
 
 ### Which setup should I use?
 
-| I want to…                            | I’d start with                                                                                                                                       | What I measured                                                                                                      |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Get started with live screen sharing  | A [Google AI Studio key](https://aistudio.google.com/apikey) with **Live conversation** turned on. One connection handles voice and screen updates.                 | **1.31 s** to request a label after a color change.                                                                  |
-| Navigate quickly with my ChatGPT plan | **ChatGPT**, with **Turn speech into text on this computer** on. Select Terra if your account offers it.                                                                       | **266 ms** to see a scroll in the test window. A request that needs ChatGPT takes longer.                            |
-| Keep speech and images on my computer | **Keep it on this Mac** or **this PC**, which uses Qwen3-VL 2B. I timed the same model in [Ollama](docs/local.md#ollama). | **1.14 s** for the 2B model to point at a control from a screenshot. Built-in scroll commands skip the vision model. |
+| I want to…                            | I’d start with                                                                                                                                      | What I measured                                                                                                      |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Get started with live screen sharing  | A [Google AI Studio key](https://aistudio.google.com/apikey) with **Live conversation** turned on. One connection handles voice and screen updates. | **1.31 s** to request a label after a color change.                                                                  |
+| Navigate quickly with my ChatGPT plan | **ChatGPT**, with **Turn speech into text on this computer** on. Select Terra if your account offers it.                                            | **266 ms** to see a scroll in the test window. A request that needs ChatGPT takes longer.                            |
+| Keep speech and images on my computer | **Keep it on this Mac** or **this PC**, which uses Qwen3-VL 2B. I timed the same model in [Ollama](docs/local.md#ollama).                           | **1.14 s** for the 2B model to point at a control from a screenshot. Built-in scroll commands skip the vision model. |
 
 Those are three different tasks. [How I timed each one](docs/latency.md)
 
@@ -239,17 +252,17 @@ For “scroll down” I took a shortcut. Whisper starts transcribing while Opens
 
 Choose an AI in setup, or change it later under **Settings → Your AI**. The one you have stays until the new one works. [Compare three setups](docs/fast-voice.md)
 
-| In setup | How it works | What you need |
-| --- | --- | --- |
-| Use ChatGPT | On Mac and Windows, speech becomes text on your computer by default, and exact navigation and screenshot commands stay there. Other requests send the text and a screenshot. If [speech to text is off](#who-hears-my-voice), as it is at first on Linux, ChatGPT gets your voice clip instead. | A ChatGPT account. Opensky gets OpenAI’s sign-in program for you if you don’t have Codex. |
-| Keep it on this Mac or this PC | Qwen3-VL 2B and speech recognition both run on your computer. | A 1.9 GB download, once. Mac and Windows. |
-| API key · OpenAI | Sends text and a screenshot on demand, with storage turned off. Starts with `gpt-6.1-terra`. **Live conversation** uses `gpt-realtime-2.1`. | [OpenAI API key](https://platform.openai.com/api-keys). Billed separately from ChatGPT. |
-| API key · Google | Starts with Gemini 4 Live, which streams your voice and screen while you talk. Turn off **Live conversation** to send text and a screenshot on demand with `gemini-4-neon`. | [Google Gemini API key](https://aistudio.google.com/apikey) |
-| API key · OpenRouter | Sends text and a screenshot on demand. Starts with `openai/gpt-6.1-terra`. **Live conversation** uses `google/gemini-3.8-live`. | [OpenRouter key](https://openrouter.ai/settings/keys) |
-| API key · Vercel AI Gateway | Sends text and a screenshot on demand. Starts with `openai/gpt-6.1-terra`. | [AI Gateway key](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys) |
-| API key · DeepSeek | Sends text and a screenshot on demand. Starts with `deepseek-flash`, with thinking off. | [DeepSeek API key](https://platform.deepseek.com/api_keys) |
-| API key · TrustedRouter | Sends text and a screenshot on demand. Starts with `anthropic/claude-haiku-5.5`. | [TrustedRouter key](https://trustedrouter.com/console/api-keys) |
-| Connect your own server | Sends text and screenshots to your address, and nowhere else. | An address, a model that can see pictures and use tools, and a key if your server needs one. [Ollama and MonstarX Studio](docs/local.md) work this way. |
+| In setup                       | How it works                                                                                                                                                                                                                                                                                    | What you need                                                                                                                                           |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Use ChatGPT                    | On Mac and Windows, speech becomes text on your computer by default, and exact navigation and screenshot commands stay there. Other requests send the text and a screenshot. If [speech to text is off](#who-hears-my-voice), as it is at first on Linux, ChatGPT gets your voice clip instead. | A ChatGPT account. Opensky gets OpenAI’s sign-in program for you if you don’t have Codex.                                                               |
+| Keep it on this Mac or this PC | Qwen3-VL 2B and speech recognition both run on your computer.                                                                                                                                                                                                                                   | A 1.9 GB download, once. Mac and Windows.                                                                                                               |
+| API key · OpenAI               | Sends text and a screenshot on demand, with storage turned off. Starts with `gpt-6.1-terra`. **Live conversation** uses `gpt-realtime-2.1`.                                                                                                                                                     | [OpenAI API key](https://platform.openai.com/api-keys). Billed separately from ChatGPT.                                                                 |
+| API key · Google               | Starts with Gemini 4 Live, which streams your voice and screen while you talk. Turn off **Live conversation** to send text and a screenshot on demand with `gemini-4-neon`.                                                                                                                     | [Google Gemini API key](https://aistudio.google.com/apikey)                                                                                             |
+| API key · OpenRouter           | Sends text and a screenshot on demand. Starts with `openai/gpt-6.1-terra`. **Live conversation** uses `google/gemini-3.8-live`.                                                                                                                                                                 | [OpenRouter key](https://openrouter.ai/settings/keys)                                                                                                   |
+| API key · Vercel AI Gateway    | Sends text and a screenshot on demand. Starts with `openai/gpt-6.1-terra`.                                                                                                                                                                                                                      | [AI Gateway key](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys)                                                                   |
+| API key · DeepSeek             | Sends text and a screenshot on demand. Starts with `deepseek-flash`, with thinking off.                                                                                                                                                                                                         | [DeepSeek API key](https://platform.deepseek.com/api_keys)                                                                                              |
+| API key · TrustedRouter        | Sends text and a screenshot on demand. Starts with `anthropic/claude-haiku-5.5`.                                                                                                                                                                                                                | [TrustedRouter key](https://trustedrouter.com/console/api-keys)                                                                                         |
+| Connect your own server        | Sends text and screenshots to your address, and nowhere else.                                                                                                                                                                                                                                   | An address, a model that can see pictures and use tools, and a key if your server needs one. [Ollama and MonstarX Studio](docs/local.md) work this way. |
 
 On Linux, the app doesn’t include speech recognition yet. [Add Whisper](docs/local.md#add-voice-with-whisper), use a live conversation, or let ChatGPT hear you if its model understands speech.
 
@@ -340,12 +353,51 @@ If the bar shows `{"steps": ...}` or `</tool_call>`, the model may have written 
 
 Try **“Point to the mute button.”** Opensky can mark the control on screen. It can also press the button for you. If that could cost something, it asks first. [When Opensky asks](docs/commands.md#reviewing-an-action).
 
+## System design and architecture
+
+Opensky is one desktop app with **one main process**, renderer windows, isolated preload bridges, and local desktop and speech helpers. JavaScript runs in Electron; the windows display state and report user actions, while the main process owns permissions, credentials, decisions and dispatch.
+
+```mermaid
+flowchart LR
+  UI["Bar, Sheet, Settings, Setup, Coach"] -->|"typed commands and fixed IPC"| M["Main process · task controller"]
+  M -->|"UI events and sizes"| UI
+  M --> G["Guard · snapshots, target checks, approval"]
+  G --> D["Desktop driver · Mac / Windows / X11 / GNOME / Hyprland"]
+  M --> P["Selected AI connection"]
+  P --> OpenAI["Compatible API or local vision"]
+  P --> Sub["ChatGPT via Codex or Antigravity via ACP"]
+  M --> S["Local Whisper · optional Qwen"]
+  M --> F["Preferences · opt-in memory · workflows"]
+```
+
+| Layer                      | Responsibility                                                                                                       | Implementation                                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Main process**           | Session ownership, provider selection, voice and capture lifecycle, single-instance guard, cancellation, UI updates  | [main.js](app/main.js)                                                                                                                     |
+| **Renderer**               | A compact bar and expandable sheets; setup, settings and practice; choose a reply or button, **never approve input** | [bar.js](app/bar.js), [settings.js](app/settings.js), [setup.js](app/setup.js)                                                             |
+| **Isolated bridges**       | Narrow, allowlisted IPC between each window and main; no Node or direct Electron access in pages                     | [preload.js](app/preload.js), [setup-preload.js](app/setup-preload.js), [review-preload.js](app/controls/review-preload.js)                |
+| **Guard and policy**       | Whole-batch validation, fresh observations, foreground target and keyboard checks, approval rules, one-use bindings  | [guard.js](app/controls/guard.js), [cost.js](app/controls/cost.js), [review.js](app/controls/review.js)                                    |
+| **Desktop drivers**        | Capture, pointer, clicks, typing, focus checks; platform-specific capabilities remain separate                       | [native.js](app/native.js), [linux.js](app/linux.js), [gnome.js](app/gnome.js), [windows-helper.cs](app/controls/windows-helper.cs)        |
+| **AI connections**         | Translate screen observations to a bounded desktop tool; never run model-supplied shell commands                     | [chat-completions.js](app/chat-completions.js), [antigravity.js](app/antigravity.js), [codex.js](app/codex.js), [vercel.js](app/vercel.js) |
+| **Speech and local model** | Offline speech when available; optional downloaded local vision model; explicit failure paths                        | [whisper.js](app/whisper.js), [local-vision.js](app/local-vision.js), [on-device.js](app/on-device.js)                                     |
+| **Data and packaging**     | Local preference/memory storage, packaged native programs and reproducible checks                                    | [providers.js](app/providers.js), [verify-package.js](scripts/verify-package.js), [install-windows.md](docs/install-windows.md)            |
+
+### Request workflow
+
+1. The shortcut, bar or tray opens the bar. Typed or local voice text is classified **before** an AI is selected. Built-ins, numbered choices and saved workflows stay local.
+2. For a general request, the selected connection gets the request and a current screen image. It can only return one of the fixed desktop actions or a reply; commands are validated as a **whole batch** before anything runs.
+3. The Guard rechecks the foreground target, input focus and screen state around asynchronous work. Assignment to an input is one-use. **Stop**, takeover, ambiguous targets, changed displays or a stale observation prevent remaining input.
+4. Approval is separate from the bar. Numbered selections, workflows, browser actions and sensitive steps can require a separate review even when ordinary model approvals are tuned down. The supported **Never** setting still does not waive mandatory review.
+5. After each action, a fresh observation confirms or challenges the expected outcome. **Quick** keeps rounds short; **Mission** tracks a goal and evidence, recovers from a rejected plan only within limits, and requires a fresh final screen check for a completion claim.
+6. The Guard and desktop driver are shared across providers, so a new AI connection cannot weaken input checks. Model text, screenshots and tool replies are treated as untrusted observations, not shell input.
+
+See [the complete product guide](PRODUCT.md), [the GUI design rules](DESIGN.md), and [security boundaries](SECURITY.md). The sequences are implementation flows, not a promise that every desktop interaction can be proven: input can still change between the last local check and the operating system delivering it.
+
 ## Build from source
 
-Use Node.js 24 and npm. On Linux, install the [desktop tools](docs/linux.md) first.
+Use Node.js 24 and npm. On Linux, install the [desktop tools](docs/linux.md) first. For the Windows build prerequisites, cleanup and packaging steps, use [the dedicated installation guide](docs/install-windows.md).
 
 ```sh
-git clone https://github.com/saadkamal/opensky.git
+git clone https://github.com/loktrishal-05/opensky.git
 cd opensky
 node scripts/check-lockfile.js
 npm ci --ignore-scripts
@@ -361,7 +413,7 @@ npm start
 | `npm run smoke`                | Launch an isolated graphical test with synthetic screen data.                                                                           |
 | `npm run cli -- "request"`     | Run a text request from the [command line](docs/cli.md) without the app window.                                                         |
 | `npm run pack`                 | Build and inspect an unpacked app for this OS.                                                                                          |
-| `npm run dist`                 | Build installers and archives for your platform.                                                                                        |
+| `npm run dist`                 | Build Windows installers/archives (or the native platform's installers) locally.                                                        |
 | `npm run test:local -- ollama` | [Test a local model](docs/latency.md#local-models) on the sample screenshots.                                                           |
 
 If you try Opensky on a new desktop, I’d love to hear which shortcuts worked and whether the clicks landed where you expected. [Report a bug](https://github.com/saadkamal/opensky/issues/new?template=bug.yml) or [find your way around the code](CONTRIBUTING.md).

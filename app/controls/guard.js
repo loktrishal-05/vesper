@@ -7,9 +7,14 @@ const {
   pointTarget,
   findLabel,
 } = require("./map");
-const { referenceStep, usesReference } = require("../commands");
+const {
+  referenceStep,
+  usesReference,
+  UnsupportedCommand,
+} = require("../commands");
 const { unsupported } = require("../window-only");
 const { cost, needsHand } = require("./cost");
+const { StalledAction } = require("../mission");
 
 const uncertain =
   "No visible change. Inspect the next image. Do not repeat this input or assume it worked.";
@@ -51,6 +56,24 @@ function needsReview(step) {
 const mutates = (s) =>
   s.action.includes("click") ||
   ["type", "press", "scroll", "open"].includes(s.action);
+// The result of a click, scroll or app change cannot be the picture used to
+// choose a later point.
+function clicksBlind(steps) {
+  const first = steps.findIndex(mutates);
+  return (
+    first >= 0 && steps.slice(first + 1).some((s) => s.action.includes("click"))
+  );
+}
+// The guard ends a request over such a plan. Nothing was sent yet, so a service
+// that can correct a plan gets to make a new one first.
+function checkPlan(steps) {
+  if (clicksBlind(steps))
+    throw new UnsupportedCommand(
+      "A click after another action needs a new picture",
+      "Click only as the first action. Use the keyboard for the rest, such as tab to reach the next box, or wait for the next picture.",
+    );
+  return steps;
+}
 function signature({ action, x, y, dy, text }, item) {
   if (action.includes("click")) {
     if (!item) {
@@ -619,14 +642,8 @@ class Guard {
           capture.goal = null;
         }
       }
-      // The result of a click, scroll or app change cannot be the picture
-      // used to choose a subsequent point. Reject the entire plan up front.
-      let changed = false;
-      for (const step of steps) {
-        if (changed && step.action.includes("click"))
-          throw Error("Paused · Waiting for a new screen.");
-        changed ||= mutates(step);
-      }
+      // Reject the entire plan up front.
+      if (clicksBlind(steps)) throw Error("Paused · Waiting for a new screen.");
       return dispatch(steps, check, region);
     };
     // The same click has a different ref on every image. Compare its point
@@ -722,7 +739,7 @@ class Guard {
         this.stalled.length >= 3
       ) {
         this.blocked = true;
-        throw Error("Paused · That action had no visible effect.");
+        throw new StalledAction("Paused · That action had no visible effect.");
       }
     }
     const review = needsReview(step, item);
@@ -1579,4 +1596,4 @@ class Guard {
       : changed;
   }
 }
-module.exports = { Guard, needsReview, mutates, needsFocus };
+module.exports = { Guard, needsReview, mutates, checkPlan, needsFocus };

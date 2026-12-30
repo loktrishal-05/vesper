@@ -85,6 +85,35 @@ async function start(bot) {
   await ready;
   return ws;
 }
+
+for (const provider of ["gemini", "routerlive"]) {
+  test(`${provider} Mission sends a new image for a completion check`, async (t) => {
+    const frames = [blue, red];
+    const { bot, answers, actions, errors } = setup(t, provider, {
+      agentMode: "mission",
+      frame: async () => frames.shift(),
+    });
+    const ws = await start(bot);
+    await bot.ask("Find the status light");
+    const args = {
+      steps: [],
+      mission: {
+        status: "done",
+        doneWhen: ["The status light is visible"],
+        evidence: "The status light is visible in the image",
+        reply: "The status light is visible.",
+      },
+    };
+    await bot.receive({ calls: [{ id: "first", name: "desktop", args }] });
+    assert.deepEqual(answers, []);
+    const message = bot.direct ? ws.sent.at(-1) : ws.sent.at(-2);
+    assert.match(JSON.stringify(message), /cmVk/);
+    await bot.receive({ calls: [{ id: "confirm", name: "desktop", args }] });
+    assert.deepEqual(actions, []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(answers, ["The status light is visible."]);
+  });
+}
 test("Google setup blocks media until handshake and typed input starts no background capture", async (t) => {
   const { bot, answers } = setup(t);
   const asking = bot.ask("What color?");
@@ -1390,4 +1419,114 @@ test("Gemini can restore missing spaces only where matching visible text confirm
   );
   assert(!status.some((s) => s.includes("private thought")));
   assert.deepEqual(actions, []);
+});
+
+test("Gemini Live self-corrects unsupported shortcuts without aborting the turn", async (t) => {
+  const { bot, actions, errors } = setup(t, "gemini", {
+    frame: async () => blue,
+    observe: async () => "",
+  });
+  const ws = await start(bot);
+  await bot.ask("refresh the page");
+  ws.message({
+    toolCall: {
+      functionCalls: [
+        {
+          id: "bad-1",
+          name: "desktop",
+          args: { steps: [{ action: "press", effect: "none", text: "f5" }] },
+        },
+      ],
+    },
+  });
+  await flush();
+  assert.deepEqual(actions, []);
+  assert.deepEqual(errors, []);
+  const correction = JSON.stringify(ws.sent.at(-1));
+  assert.match(correction, /Nothing ran in this call/);
+  assert.match(correction, /Unsupported shortcut/);
+  ws.message({
+    toolCall: {
+      functionCalls: [
+        {
+          id: "ok-1",
+          name: "desktop",
+          args: {
+            steps: [{ action: "press", effect: "none", text: "primary+r" }],
+          },
+        },
+      ],
+    },
+  });
+  await flush();
+  assert.deepEqual(actions, [
+    [{ action: "press", effect: "none", text: "primary+r" }],
+  ]);
+  assert.deepEqual(errors, []);
+});
+
+test("Gemini Live plans again after a misused name or a second click", async (t) => {
+  const click = { action: "click", effect: "none", x: 300, y: 100 };
+  const type = { action: "type", effect: "none", text: "Ada" };
+  const ran = [];
+  const { bot, errors } = setup(t, "gemini", {
+    controlRefs: true,
+    frame: async () => blue,
+    observe: async () => "",
+    bind: () => async (steps) => void ran.push(steps),
+  });
+  const ws = await start(bot);
+  await bot.ask("fill in the form");
+  const send = async (id, steps) => {
+    ws.message({
+      toolCall: { functionCalls: [{ id, name: "desktop", args: { steps } }] },
+    });
+    await flush();
+  };
+  // A name without its ref, mixed with other steps.
+  await send("1", [{ ...click, action: "click_control" }, type]);
+  assert.match(JSON.stringify(ws.sent.at(-1)), /only as the single step/);
+  await send("2", [click, type, { ...click, y: 200 }]);
+  assert.match(JSON.stringify(ws.sent.at(-1)), /only as the first action/);
+  assert.deepEqual(ran, []);
+  await send("3", [click, type]);
+  assert.deepEqual(ran, [[click, type]]);
+  // Only so many times in a row.
+  for (const id of ["4", "5", "6"]) await send(id, [type, click]);
+  assert.equal(ran.length, 1);
+  assert.match(errors[0], /needs a new picture/);
+});
+
+test("a Live call sent before the last one finished never runs", async (t) => {
+  const click = { action: "click", effect: "none", x: 300, y: 100 };
+  const ran = [];
+  const { promise, resolve } = Promise.withResolvers();
+  const { bot, errors } = setup(t, "gemini", {
+    frame: async () => blue,
+    observe: async () => "",
+    bind: () => async (steps) => {
+      ran.push(steps);
+      await promise;
+    },
+  });
+  const ws = await start(bot);
+  await bot.ask("tick the box, then save");
+  const send = async (id, y) => {
+    const args = { steps: [{ ...click, y }] };
+    ws.message({
+      toolCall: { functionCalls: [{ id, name: "desktop", args }] },
+    });
+    await flush();
+  };
+  await send("first", 100);
+  await send("early", 200);
+  resolve();
+  await flush();
+  assert.deepEqual(errors, []);
+  assert.deepEqual(ran, [[click]]);
+  const sent = JSON.stringify(ws.sent);
+  assert.match(sent, /"id":"first".*Executed/);
+  assert.match(sent, /"id":"early".*Nothing ran in this call/);
+  await send("again", 200);
+  assert.equal(ran.length, 2);
 });

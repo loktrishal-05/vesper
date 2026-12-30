@@ -710,6 +710,16 @@ const screens = {
       next.textContent = tr("Continue");
       privacy();
       const known = recognize(value);
+      if (known.anthropic)
+        return below.replaceChildren(
+          h(
+            ".from",
+            null,
+            tr(
+              "For Claude, choose Connect your own server and use https://api.anthropic.com/v1 with an Anthropic API key.",
+            ),
+          ),
+        );
       if (known.service)
         return pick(services.find((s) => s.name === known.service));
       if (known.ask)

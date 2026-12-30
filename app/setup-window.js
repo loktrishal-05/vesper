@@ -69,7 +69,9 @@ class Setup {
       if (this.step !== "practice" || event.sender !== this.coach?.webContents)
         return;
       if (action === "bar" || action === "bar:last") {
-        if (this.coach.isFocused()) this.focusBar(action === "bar:last");
+        // Only the owned coach page sends this. Windows' window focus flag
+        // can lag behind Chromium's page focus; the key came from that page.
+        this.focusBar(action === "bar:last");
       } else if (action === "back" || action === "next")
         this.send("coach", action);
     });

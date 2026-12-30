@@ -6,6 +6,67 @@ const { normalizeBaseUrl } = require("../app/gateway-url");
 const { saveConfig, credentials, readKey } = require("../app/providers");
 const { CustomGateway } = require("../app/vercel");
 const { endpoint } = require("../app/local-services");
+const { probe } = require("../scripts/check-mission");
+
+test("Mission probe verifies a custom server on loopback and fails an incorrect answer", async (t) => {
+  let count = 0;
+  let answer = "red blue";
+  const requests = [];
+  const server = createServer(async (req, res) => {
+    let data = "";
+    for await (const chunk of req) data += chunk;
+    requests.push(JSON.parse(data));
+    const args = {
+      steps: [],
+      mission: {
+        status: "done",
+        doneWhen: ["Both colors identified"],
+        evidence: "Red on left, blue on right",
+        reply: answer,
+      },
+    };
+    res.setHeader("Content-Type", "application/json");
+    res.end(
+      JSON.stringify({
+        choices: [
+          {
+            finish_reason: "tool_calls",
+            message: {
+              role: "assistant",
+              tool_calls: [
+                {
+                  id: `call-${++count}`,
+                  type: "function",
+                  function: {
+                    name: "desktop",
+                    arguments: JSON.stringify(args),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const options = {
+    model: "fixture",
+    baseUrl: `http://127.0.0.1:${server.address().port}/v1`,
+  };
+  const result = await probe(CustomGateway, options);
+  assert.equal(result.frames, 2);
+  assert.equal(result.passed, true);
+  assert.match(
+    requests[0].messages.at(-1).content.at(-1).image_url.url,
+    /^data:image\/png/,
+  );
+  assert.ok(requests[0].tools[0].function.parameters.properties.mission);
+  answer = "blue red";
+  await assert.rejects(probe(CustomGateway, options), /Verification failed/);
+});
 
 const root = "https://gateway.example.com/team/v1";
 const storage = {
@@ -28,6 +89,32 @@ const save = (config, changes = {}, env = {}) =>
     env,
   );
 const key = (config, env = {}) => readKey("custom", config, storage, env);
+
+test("Claude API keys stay on Anthropic and Claude Code tokens never enter the API route", async () => {
+  const { inspectServer } = require("../app/connections");
+  const { recognize } = require("../app/ai");
+  const baseUrl = "https://api.anthropic.com/v1";
+  const sample = "sk-ant-api03-synthetic";
+  assert.equal(recognize(sample).anthropic, true);
+  assert.throws(() => save({}, { key: sample }), /Anthropic/);
+  assert.throws(
+    () => save({}, { baseUrl, key: "sk-ant-oat01-synthetic" }),
+    /Anthropic/,
+  );
+  await assert.rejects(inspectServer(root, sample, assert.fail), /Anthropic/);
+  assert.throws(
+    () => new CustomGateway(sample, { baseUrl: root }),
+    /Anthropic/,
+  );
+  const config = save({}, { baseUrl, key: sample, model: "claude-sonnet-4-6" });
+  const client = new CustomGateway(key(config), {
+    baseUrl,
+    model: config.models.custom,
+  });
+  assert.equal(client.endpoint, baseUrl + "/chat/completions");
+  assert.equal(client.payload([], false).parallel_tool_calls, false);
+  client.close();
+});
 
 test("Azure OpenAI resource roots use v1 without changing explicit gateway paths", () => {
   const azure = "https://example.openai.azure.com";
@@ -219,4 +306,51 @@ test("a local gateway gets the transcript, tools and updated image, and cannot r
   assert.ok(events.at(-1).error);
   assert.equal(requests.length, 3);
   assert.equal(requests.at(-1).path, "/redirect/chat/completions");
+});
+
+test("your own server gets a second try at a plan, and may end a tool call with stop", async () => {
+  const replies = [[], [{ action: "scroll", effect: "none", dy: 90 }], null];
+  const events = [];
+  const bodies = [];
+  const client = new CustomGateway(
+    "",
+    {
+      baseUrl: root,
+      model: "sample",
+      preferences: "",
+      arm() {},
+      cancel() {},
+      status() {},
+      frame: async () => "image",
+      act: async (steps) => void events.push(steps),
+      done: (text) => events.push(text),
+      error: (text) => events.push({ error: text }),
+    },
+    async (_, init) => {
+      bodies.push(JSON.parse(init.body));
+      const steps = replies.shift();
+      const message = steps
+        ? {
+            role: "assistant",
+            tool_calls: [
+              {
+                id: "call-" + bodies.length,
+                type: "function",
+                function: {
+                  name: "desktop",
+                  arguments: JSON.stringify({ steps }),
+                },
+              },
+            ],
+          }
+        : { role: "assistant", content: "Done" };
+      return Response.json({ choices: [{ message, finish_reason: "stop" }] });
+    },
+  );
+  await client.ask("scroll");
+  assert.deepEqual(events, [
+    [{ action: "scroll", effect: "none", dy: 90 }],
+    "Done",
+  ]);
+  assert.match(JSON.stringify(bodies[1].messages.at(-1)), /Nothing ran/);
 });

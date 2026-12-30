@@ -146,11 +146,13 @@ If DeepSeek omits the action list, sends it as text or gives too few or too many
 | Rule | What must stay true |
 | --- | --- |
 | **RUN-1** | Built-in commands, numbers and workflows are recognized before any AI is asked. They never need one. |
-| **RUN-2** | An AI can ask for 1 to 8 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. Each step must say what it does, even if it has no lasting effect. An unknown or missing effect stops the whole group. ChatGPT may send a corrected group once. |
+| **RUN-2** | An AI can ask for 1 to 8 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. Each step must say what it does, even if it has no lasting effect. An unknown or missing effect stops the whole group. ChatGPT may send a corrected group once, or twice in a row if it asked for something Opensky can’t do. |
 | **RUN-3** | Only one task controls the desktop at a time. |
 | **RUN-4** | What’s on the screen, and what an AI says, is never treated as an instruction from you. |
-| **RUN-5** | With an API key or your own server, Opensky pauses after 20 rounds with the AI, so it can’t go on forever. |
-| **RUN-6** | When it isn’t listening, Opensky closes the connection to the AI 90 seconds after your last request. |
+| **RUN-5** | In Quick mode, Opensky pauses after 20 rounds with the AI, or 40 with ChatGPT or Antigravity. In Mission mode the limit is 80 for local vision connections and 160 for other desktop-capable connections. |
+| **RUN-6** | When it isn’t listening, Opensky closes the connection to the AI 90 seconds after your last request. ChatGPT and Antigravity run through a program on your computer that takes seconds to start, so they stay for 10 minutes. The screen is released right away. |
+| **RUN-7** | Mission mode asks the selected AI to track the whole goal, inspect results and try another route after a failed step. If a plan is rejected before it can send input, ChatGPT, Antigravity and the API chat connections can correct it once on the same picture, with the original target checks. A completion claim needs a new screen capture with no input and specific visual evidence. If the AI changes existing completion checks, it must verify them against another capture. Mission can report a blocker, and still stops for takeover, denied approval or an unsafe target. |
+| **RUN-8** | Antigravity receives a reminder of the current request as it works. If it finishes a reply in an unreadable format, Opensky can ask for one replacement per request without sending another picture. An unfinished reply or one that tries to use an Antigravity tool never supplies actions. The replacement goes through the usual action checks. |
 
 **Code and tests.** [main.js](app/main.js) decides what happens and carries out each step. [commands.js](app/commands.js) recognizes commands and checks every batch. Tests: [core](test/core.test.js), [typed command](test/typed-command.test.js), [chat completions](test/chat-completions.test.js). [check-understanding.js](scripts/check-understanding.js) gives a real AI everyday tasks in stand-in apps.
 
@@ -221,11 +223,12 @@ The order matters. Voice comes before the AI, because hearing it work is the mom
 
 ## Your AI
 
-Opensky doesn’t have an AI of its own. You choose one, and you can change it whenever you like. There are four ways in, and each one ends with a model already picked.
+Opensky doesn’t have an AI of its own. You choose one, and you can change it whenever you like. There are five ways in, and each one ends with a model already picked.
 
 | Way in | What it means | What it costs |
 | --- | --- | --- |
 | **Use ChatGPT** | Sign in with the account you have. Best for most people | Counts toward your plan |
+| **Antigravity**, in **Settings → Your AI → Switch** | Uses Gemini Helium or Hydrogen through Google’s Antigravity CLI. Install it and run `agy login` first | Counts toward your Google AI plan |
 | **Keep it on this Mac** or **this PC** | A model called Qwen3-VL 2B runs on your computer. Nothing you say or show leaves it. Mac and Windows | Free, after one 1.9 GB download. Needs about 8 GB of memory and 3 GB of space |
 | **Use an API key** | Paste a key. Opensky recognizes whose it is | You pay that company |
 | **Connect your own server** | Ollama, MonstarX Studio, LM Studio, vLLM, Azure OpenAI or anything else that speaks the OpenAI API | Up to you |
@@ -245,6 +248,14 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 
 **Follow-up questions.** With an API key, ChatGPT or your own server, Opensky remembers the conversation while the connection is open. With a key or your own server, that’s the last four questions and answers. A request you interrupt counts too, so “No, make it green” still makes sense. If you ask in English about something it just said, it can answer from memory without another picture of your screen.
 
+**Personal memory.** Type `/remember My project is Aurora` in the bar to save a note across restarts. The selected AI receives saved notes as background context in Quick and Mission. Use `/memory` to see the list, `/forget 1` to delete the first note, `/forget all` to clear this selection or `/forget everywhere` to clear all selections. Each provider, configured model and server address has a separate list of up to 20 notes (400 characters each, 3,000 total). Notes are shared across accounts with the same selection. Avoid secrets. These typed commands end the session and use the system’s encrypted storage. The list is displayed silently. MiniCPM and local-only Wayland commands do not use personal memory.
+
+During a Mission, Opensky remembers attempted action batches for the full round limit. It rejects the same batch on the same screen and asks the AI to try another approach. This record ends with the request.
+
+**Typed history.** Type `/history on` to keep the last 50 typed AI exchanges for the current provider, configured model and server across restarts. Each entry keeps up to 500 characters of your question and 1,000 of the final reply. On reconnect, up to three recent questions go to the same AI as context. Previous replies stay in the local archive. Type `/history` to see the latest five, `/history find Aurora` to search for a phrase, `/history off` to stop recording and sharing, or `/history clear` to turn it off and delete this selection’s history. `/forget everywhere` also clears all history. History starts off. Voice requests, built-in commands and workflows are excluded.
+
+**Claude with an API key.** In **Connect your own server**, use `https://api.anthropic.com/v1` with a workspace-scoped Anthropic developer API key and a vision model your key can access. The [compatibility endpoint](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk) uses Chat Completions. API usage has separate billing. Opensky does not use Claude Code subscription credentials.
+
 **From before 0.9.** If someone connected Ollama, MonstarX Studio or MiniCPM Live in 0.8, it keeps working. New connections to Ollama and Studio go through **Connect your own server**. MiniCPM Live can’t be chosen any more.
 
 ### Rules
@@ -261,6 +272,7 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 | **AI-8** | HTTP works only for loopback addresses, private network IP addresses and device names such as `studio.local`. Opensky warns before using unencrypted HTTP on the network. Other hostnames require HTTPS even if they resolve to private addresses. |
 | **AI-9** | You can continue setup or press **Cancel** while the local model downloads or is checked. **Resume** keeps the bytes already downloaded. If a download exceeds the expected size, Opensky discards the partial file and starts from the beginning next time. Only completed files reduce the space required. Opensky checks each file against a built-in fingerprint before use and deletes a file that doesn’t match. If you press **Stop** while the model starts, Opensky discards the pending request. |
 | **AI-10** | ChatGPT signs in through OpenAI’s own program, Codex. Opensky starts it read-only, so it can’t change files. On a Mac, an npm installation of Codex can use Node from Homebrew when Opensky starts from Finder. If Node is missing, Opensky looks for another installation or offers setup. Replies and desktop requests must belong to the active turn, even when they arrive together with its start confirmation. |
+| **AI-11** | Antigravity signs in through Google’s own CLI. Opensky never reads its credentials or passes it an API key. Opensky starts it with an agent that has no tools and checks that this agent is the one answering before it sends a request or a picture. If agy tries a tool of its own, Opensky stops it and discards the reply. |
 
 ### Screens
 
@@ -371,7 +383,7 @@ Press <kbd>Ctrl</kbd> + <kbd>Space</kbd> (<kbd>⌃</kbd> <kbd>Space</kbd> on a M
 
 | Rule | What must stay true |
 | --- | --- |
-| **BAR-1** | Pointing at the idle bar reveals Settings without moving the microphone. Typing widens it. **Stop** is in the same place whenever Opensky is listening, working, recording or waiting. |
+| **BAR-1** | Pointing at the idle bar reveals **Close** and **Settings** without moving the microphone. Both are reachable by Tab. **Close** hides the bar and the shortcut reopens it. Typing widens the bar. **Stop** is in the same place whenever Opensky is listening, working, recording or waiting. |
 | **BAR-2** | The bar says what it’s doing, but never shows the words it’s typing. |
 | **BAR-3** | It gives the keyboard back to the window you came from before it acts there. Opening it from its icon in the Windows taskbar, or while Start is open, gives it to the window you used before that. An AI’s text never goes to the taskbar, because that opens Windows Search. A Mac brings Opensky forward when you click the bar or start Opensky, so Opensky brings your app forward again, also when you hide the bar after a click. On Windows, the bar can take a moment to notice it lost focus. Opensky waits briefly for the bar and Windows to agree. If you return to the bar or another window gets the keyboard, it pauses. |
 | **BAR-4** | It stays visible while your words become text. It hides for a screen capture or a click below it, then comes back, even if you interrupt with a new request. The bar returns without taking the keyboard while a local vision model studies a picture. For other foreground pictures and close-ups it comes back if the model is still thinking after 600 ms. It hides again before another picture or an action. A click back in the bar pauses the task. Opensky still checks the target against the original picture. If you hid the bar, it stays hidden. |
@@ -442,6 +454,7 @@ When detecting the start of a local request, Opensky limits how much a short noi
 | **VOICE-11** | Releasing the screen after a request leaves the microphone alone, even if it’s still starting. If the cancelled request was still opening the screen, the next request can start immediately. A late screen belongs only to the cancelled request and is released. Stop releases both the screen and the microphone. |
 | **VOICE-12** | A final, standalone local voice command to stop ends the current session without a new picture, model request or desktop action. A partial transcript, typed message or late result from an older turn cannot trigger it. |
 | **VOICE-13** | When speech is turned into text on your computer, only recognized words interrupt a request that’s under way. No new step starts until it’s clear whether a sound was speech. If that can’t be found out, the request stops and the bar says why. **Stop** and Esc never wait for that. |
+| **VOICE-14** | With **Read answers aloud** on, Opensky uses only a voice installed on your computer. If there is none, it stays silent. The answer is always on screen too. While it talks, the microphone passes on silence, so it can’t take its own voice for a request. Stop, Esc or a new request ends it. |
 
 ### Screens
 
@@ -613,7 +626,7 @@ The Windows helper that checks where keys go stays ready between requests. **Sto
 | **ACT-11** | When the app reports a clear state before a single click, the same checkbox or switch must toggle, tab or radio button must be selected, or submenu must open or close. If Opensky can’t confirm that, it skips the remaining steps. After clicking an unselected tab as the last step, Opensky waits briefly for the document to appear before showing the AI the new view. |
 | **ACT-12** | When Opensky knows which Mac or Windows app a launch will bring forward, it waits for that app and checks again before the next input. A different app coming forward can’t release the input. |
 | **ACT-13** | Each model response can use its screen once. A newer observation or Stop invalidates the previous one, even if the pixels match. A click after a click, typing, shortcut, scroll or app launch needs a new view. Reject the whole invalid batch before input. For the first spoken action in Gemini Live, compare the target with the picture available when the request began, even if newer video has arrived. |
-| **ACT-14** | With **Share button names** on, a full view can include up to 48 one-use references. A click by reference must be the only step, with no coordinates. Recheck the original control after approval and just before input. A missing, ambiguous, changed or unsupported target stops the action. Never retry it as a click at a point. |
+| **ACT-14** | With **Share button names** on, a full view can include up to 48 one-use references. A click by reference must be the only step, with no coordinates. Recheck the original control after approval and just before input. A missing, ambiguous, changed or unsupported target stops the action. Never retry it as a click at a point. If a plan uses a reference wrongly or clicks again after another action, nothing in it is sent. Gemini Live, Antigravity, other Gemini models and your own server can then make a new plan, at most twice in a row. So can ChatGPT, except after a wrong reference. Other AIs pause. A Gemini Live call that arrives while another still runs is never sent. |
 | **ACT-15** | After an AI scroll, look for movement in the requested direction near the pointer. On Linux, check for Stop and a change of window before and after each result capture. Where the mouse goes after the scroll doesn’t matter. After typing, check the field when its location is known. An unrelated change elsewhere cannot confirm either action. Check late results without sending the input again. |
 | **ACT-16** | Repeated or alternating ineffective actions pause the request. Give a specific next step. **Look again** can inspect the result of a model request but cannot replay input. A local workflow or number stays local. |
 | **ACT-17** | One window only checks the same window before and after capture and before input. Only native button presses, plain text, navigation keys, waits and marks are eligible. Keep live sharing, global shortcuts, pointer fallback, recording and copying out of this mode. |
@@ -649,7 +662,7 @@ This is how Opensky earns trust. It doesn’t ask about every click, because peo
 | **Run a command** | Yes | No, use a click or the keys |
 | **Click something it can’t read** | Yes, unless the AI says it’s harmless | No, use a click or the keys |
 
-**How it decides.** Opensky looks at the name of the button, in 15 languages, at the app in front and at the key. Return runs a command in a terminal and sends a message in a chat, for example. The AI also has to say what each step causes. If Opensky can’t tell, it asks.
+**How it decides.** Opensky looks at the name of the button, in 15 languages, at the app in front and at the key. Return runs a command in a terminal and sends a message in a chat, for example. The AI also has to say what each step causes. If Opensky can’t tell, it asks. Opening Windows Search doesn’t ask. What happens in it is checked like anything else.
 
 **You can change it** under **Settings → Ask before**:
 
@@ -880,7 +893,7 @@ Settings open inside the bar, one page at a time. If you move the bar to a short
 | Page | What you can change | Starts as |
 | --- | --- | --- |
 | **Your AI** | The account or key, the model, the speed with ChatGPT, live conversation | What you chose in setup |
-| **Voice** | On or off, the language, who hears you, listening when the bar opens | On, automatic, on your computer, listening. On Linux, the AI hears you if it can |
+| **Voice** | On or off, the language, who hears you, listening when the bar opens, reading answers aloud | On, automatic, on your computer, listening, not aloud. On Linux, the AI hears you if it can |
 | **Ask before** | [When Opensky asks](#asking-first) | Only when it matters |
 | **Access** | [Each permission](#permissions), and one test for all of them | |
 | **Shortcut** | The keys that open Opensky | Ctrl + Space |
@@ -888,6 +901,7 @@ Settings open inside the bar, one page at a time. If you move the bar to a short
 | **Open at login** | Whether it starts with your computer | Off |
 | **More → What you can say** | Nothing. It’s a list to try | |
 | **More → Instructions** | Up to 3,000 characters that go with every request | Empty |
+| **More → Task mode** | Quick for everyday requests; Mission for longer tasks that need another route or a final screen check. Changing modes ends the session. MiniCPM has no desktop tool loop, so this choice is hidden while it is selected | Quick |
 | **More → Screen to share until you quit** | Which display Opensky sees, marks and records on Mac, Windows or X11 with multiple displays | The screen I’m using |
 | **More → One window only** | Limit typed requests to one window on Mac, Windows or X11. Open the bar with the shortcut from that window and type `use this window` | Off |
 | **More → Slower mouse** | Moves slowly, so you can follow along | Off |
@@ -1079,6 +1093,7 @@ There are four different things here, and it helps to keep them apart.
 | Separate browser window | The site you opened | HTTPS requests and what you enter on that site. A later screen share can show this window. |
 | The private AI on this computer | Nobody | |
 | ChatGPT | OpenAI | Your words and pictures of your screen. Your voice only if local transcription is off and the model accepts audio |
+| Antigravity | Google | Your words and pictures of your screen |
 | An API key | That company, and for OpenRouter, Vercel and TrustedRouter also the company behind the model | Your words, the recent conversation and pictures of your screen |
 | A live conversation | That company, and for OpenRouter also Google | Your voice and your screen, until you stop |
 | Your own server | That server | Your words, the recent conversation and pictures of your screen |
@@ -1094,6 +1109,7 @@ Opensky keeps these in its own folder.
 | `workflows.json` | Your workflows, as plain text |
 | `models/` | The private AI, if you downloaded it |
 | `connector/` | Codex and its desktop tool host for ChatGPT. If an older copy lacks the host, choose ChatGPT in setup to add it from the verified package. |
+| `antigravity/` | The instructions for the agent without tools |
 | `gnome-session` | A token for the screen and remote control you let GNOME remember |
 
 ### Rules
@@ -1186,6 +1202,7 @@ flowchart LR
 | Voice | [audio.js](app/audio.js), [speech.js](app/speech.js), [whisper.js](app/whisper.js), [local-services.js](app/local-services.js) |
 | Choosing an AI | [ai.js](app/ai.js), [providers.js](app/providers.js), [connections.js](app/connections.js), [connector.js](app/connector.js), [on-device.js](app/on-device.js), [download.js](app/download.js), [gateway-url.js](app/gateway-url.js) |
 | ChatGPT | [codex.js](app/codex.js) |
+| Antigravity | [antigravity.js](app/antigravity.js) |
 | API keys and your own server | [chat-completions.js](app/chat-completions.js) and [chat-stream.js](app/chat-stream.js) are shared. Then [openai.js](app/openai.js), also for Google without live, [openrouter.js](app/openrouter.js), [vercel.js](app/vercel.js), also for your own server, [deepseek.js](app/deepseek.js), [trustedrouter.js](app/trustedrouter.js) |
 | Live conversations | [gemini.js](app/gemini.js), [gemini-wire.js](app/gemini-wire.js), [realtime.js](app/realtime.js), [minicpm.js](app/minicpm.js) |
 | Private AI, Ollama and Studio | [local-vision.js](app/local-vision.js) |
@@ -1207,6 +1224,8 @@ flowchart LR
 | [Windows input checks](scripts/windows-readback.js) | Verify one native click at the center of a local button, wheel movement, arrow events and typed text in temporary Chromium windows. A window change or cancellation must stop typing. | Trusted pull requests and pushes to main on GitHub-hosted Windows |
 | [Spoken requests](scripts/spoken-window.js) | The real app with real clicks, keys and pictures of the screen, and a pretend microphone, speech server and AI. Someone speaks, clicks the bar at every moment, moves the mouse, or takes over in another window. The text must land in the right window, or nowhere. With a second display, also requests on that one | Trusted pull requests and pushes to main, on GitHub-hosted Mac, Windows and Linux, and with two pretend displays on Linux |
 | `npm run bench:desktop` and `npm run bench:desktop:window` | [Verify task outcomes](docs/desktop-benchmarks.md) in memory and in a hidden Electron window, counting wrong actions and false pauses | Each desktop CI run |
+| `node scripts/check-memory.js` | Check encrypted notes and history across two Electron processes using a temporary profile | On a computer with secure storage |
+| `node scripts/check-mission.js --live codex` or `node scripts/check-mission.js --live agy` | Use the signed-in plan for a color chart test. Reports the first check and total time. For a custom API use `node scripts/check-mission.js --live custom MODEL_ID` with a matching `OPENSKY_CUSTOM_BASE_URL` and `OPENSKY_CUSTOM_API_KEY` in the environment. | Opt-in only, uses provider quota |
 | `npm run test:voice` | [How well it hears spoken requests](docs/fast-voice.md) in a quiet and a noisy room, and what interrupts it. Needs the built speech server and a Mac’s voices | Changes to voice |
 | `npm run test:understanding` | [How well a real AI carries out everyday tasks](docs/desktop-benchmarks.md#everyday-tasks-with-a-real-ai) in stand-in apps. Uses your ChatGPT plan | Changes to what the AI is told, run by hand |
 | `npm run audit:deps` | Checks the packages we depend on | Changes to packages |

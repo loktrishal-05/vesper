@@ -4,6 +4,7 @@ const vm = require("node:vm");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { translate } = require("../app/i18n");
+const { Speaker } = require("../app/speak");
 
 // The real bar script with just enough of a page around it.
 function loadBar(options = {}) {
@@ -75,6 +76,8 @@ function loadBar(options = {}) {
     getTracks: () => [],
   };
   const sandbox = {
+    window: {},
+    Speaker: options.Speaker || Speaker,
     document: {
       getElementById: get,
       querySelector: () => null,
@@ -180,6 +183,34 @@ test("one click dismisses a completed reply and leaves the next question usable"
   get("prompt").value = "What was the total?";
   await submit();
   assert.deepEqual(sent, [["hide"], ["command", "What was the total?"]]);
+});
+
+test("Close hides the idle bar and gives way to Stop, a reply, Settings and practice", async () => {
+  const { get, ui, sent } = loadBar();
+  await ui("reset");
+  const close = get("close-bar");
+  assert.equal(close.hidden, false);
+  assert.equal(close.getAttribute("aria-label"), "Close");
+  close.onclick();
+  assert.deepEqual(sent, [["hide"]]);
+  await ui("busy", true);
+  assert.equal(close.hidden, true);
+  assert.equal(get("stop").hidden, false);
+  close.onclick();
+  await ui("busy", false);
+  get("settings").hidden = false;
+  await ui("reset");
+  assert.equal(close.hidden, true);
+  get("settings").hidden = true;
+  await ui("end", { kind: "reply", text: "Done." });
+  assert.equal(close.hidden, true);
+  assert.equal(get("close-reply").hidden, false);
+  get("close-reply").onclick();
+  await ui("practice", { title: "Try it", button: "Skip" });
+  assert.equal(close.hidden, true);
+  await ui("practice", null);
+  assert.equal(close.hidden, false);
+  assert.deepEqual(sent, [["hide"], ["hide"]]);
 });
 
 test("reply dismissal never replaces Stop or acts on a newer sheet", async () => {
@@ -341,7 +372,6 @@ test("practice is announced and reachable by Tab without submitting a command", 
     });
     return prevented;
   };
-  get("go").hidden = true; // Continue without voice.
   const gear = get("gear");
   assert.equal(tab(gear), false);
   await ui("practice", {
@@ -349,6 +379,7 @@ test("practice is announced and reachable by Tab without submitting a command", 
     text: "This is practice.",
     button: "Skip",
   });
+  get("go").hidden = true; // Continue without voice.
   assert.match(
     text("live"),
     /Turn on dark mode.*This is practice.*Shift\+Tab.*Skip/,

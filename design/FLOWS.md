@@ -79,6 +79,7 @@ Four ways in. All of them end with a model already chosen. People can press back
 | Pastes another key | Recognizes it and selects the default for that service | `key-openrouter` |
 | Pastes a key that could be from two services | Asks which one. One click | `key-which` |
 | Pastes something else | Lists the services again | `key-unknown` |
+| Pastes an Anthropic key | Directs them to Connect your own server with the Anthropic API address. The key stays here. | `key-unknown` |
 | Presses **Continue** | Encrypts the key, makes one small request to prove it works, then continues | `access` |
 
 If the computer can’t encrypt, Opensky doesn’t save the key. It says it will ask again next time.
@@ -164,7 +165,7 @@ Stop works from every state and goes straight to Idle.
 
 | State | Starts when | Ends when | Screen |
 | --- | --- | --- | --- |
-| Idle | It opens and listening is off, or Stop was pressed. Pointing at it reveals Settings without moving the microphone | The shortcut or Escape hides it | `bar` |
+| Idle | It opens and listening is off, or Stop was pressed. Pointing at it reveals Close and Settings without moving the microphone | Close, the shortcut or Escape hides it | `bar` |
 | Typing | Someone types | They press Return or Escape | `bar-typing` |
 | Listening | The bar opens, or the microphone is pressed. Never in the tray or at login | They stop talking for a moment, or start typing | `bar-listening` |
 | Didn’t catch that | Nothing useful was heard | They press the microphone or type | `bar-missed` |
@@ -173,6 +174,8 @@ Stop works from every state and goes straight to Idle.
 | Recording | They asked to record | Time’s up or Stop | `bar-recording` |
 | Done | It worked and there’s nothing to say | After 2 seconds | `bar-done` |
 | Reply | There’s an answer | They ask again or choose **Close** to clear the finished reply and hide the bar | `bar-reply`, `bar-long` |
+| Personal memory | They type `/remember` with a note, `/memory` or `/forget` with a number, `all` or `everywhere` | End the session. Show a silent reply with the result, usage help or a storage error. | `bar-typing`, `bar-reply`, `bar-long` |
+| Typed history | They type `/history` with `on`, `off`, `find` and words, or `clear` | End the session. Show the status or recent matches silently. | `bar-typing`, `bar-reply`, `bar-long` |
 | Learn a workflow | They type `learn workflow` with a name. The bar shows the step count and Stop. | `review workflow` shows the proposed steps below an editable command. Enter saves it. An invalid edit stays in the bar. Stop, Escape or `cancel workflow` discards it. | `bar-typing`, `bar-reply`, `bar-done` |
 
 ### Asking first
@@ -249,7 +252,7 @@ Settings opens inside the bar, one page at a time. The × on every page closes i
 | Access | Check my computer runs local checks without sending input. Back returns to permissions. Closing before the test starts skips it. A failed check has help and Check again | `settings-access`, `settings-checks`, `settings-checks-off` |
 | One window only | In More, turn on the restriction. Focus the window, open the bar with the shortcut and type “use this window”. A missing or changed window blocks sharing and input. Turn off the switch to return to screen sharing | `settings-window` |
 | Shortcut | The keys. Press new ones to change them | `settings-shortcut`, `settings-shortcut-record`, `settings-shortcut-taken` |
-| More | Phrases, instructions, slower mouse, updates, setup. With multiple displays on Mac, Windows or X11, there’s a screen choice that starts on **The screen I’m using**. Picking a screen pins it until quit. Changing the setting ends the session. Linux also offers mouse sensitivity | `settings-more` |
+| More | Phrases, instructions, task mode, slower mouse, updates, setup. Quick is the default. Choosing Mission or switching back to Quick stops the current session; a failed save restores the previous choice. With multiple displays on Mac, Windows or X11, there’s a screen choice that starts on **The screen I’m using**. Picking a screen pins it until quit. Changing the screen ends the session. Linux also offers mouse sensitivity | `settings-more` |
 | What you can say | Commands that skip the AI | `settings-commands` |
 | Instructions | Text sent with every request | `settings-instructions` |
 | Updates | Version and last check | `settings-updates` |

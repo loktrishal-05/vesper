@@ -145,6 +145,11 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
   const bounds = { x: 0, y: 0, width: 1000, height: 1000 };
   const mocks = {
     electron: {
+      safeStorage: {
+        isEncryptionAvailable: () => true,
+        encryptString: (value) => Buffer.from(value),
+        decryptString: (value) => value.toString(),
+      },
       app: { requestSingleInstanceLock: () => false, quit() {}, on() {} },
       shell: {
         async openExternal(url) {
@@ -153,6 +158,7 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
         },
       },
       ipcMain,
+      desktopCapturer: { getSources: async () => [] },
       globalShortcut: {
         register() {},
         unregister() {},
@@ -269,6 +275,10 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
         async ask(text) { state.question = text; arm(); } };
       return {
         run, act, stop, arm, finish, rested, choose,
+        memoryProfile() {
+          config.provider = "here";
+          write = next => { config = JSON.parse(JSON.stringify(next)); };
+        },
         selectScreen(id) {
           settings = () => ({ screens: workScreen.options() });
           return change("workScreen", id);
@@ -383,6 +393,37 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
   };
   return Object.assign(state, { driver, api, pass });
 }
+
+test("only typed memory commands change future context without screen input or a model request", (t) => {
+  const desk = desktop(t);
+  desk.api.memoryProfile();
+  desk.api.command("/remember Project Aurora");
+  assert.match(desk.ended.at(-1).text, /Saved/);
+  desk.api.command("/memory");
+  assert.equal(desk.ended.at(-1).kind, "memory");
+  assert.match(desk.ended.at(-1).text, /Project Aurora/);
+  assert.equal(desk.question, undefined);
+  assert.deepEqual(desk.sent, []);
+  assert.match(desk.api.localVoice().preferences, /Project Aurora/);
+  desk.api.command("/forget all");
+  assert.doesNotMatch(desk.api.localVoice().preferences, /Project Aurora/);
+});
+
+test("history records a typed AI answer once and recalls only the question on reconnect", async (t) => {
+  const desk = desktop(t);
+  desk.api.memoryProfile();
+  desk.api.command("/history on");
+  const client = desk.api.localVoice();
+  client.ask = async () => client.done("Sample reply");
+  await desk.api.command("What is the Aurora project?");
+  desk.barFocused = true;
+  desk.api.command("/history find Aurora");
+  assert.match(desk.ended.at(-1).text, /Sample reply/);
+  const context = desk.api.localVoice().preferences;
+  assert.match(context, /Aurora/);
+  assert.doesNotMatch(context, /Sample reply/);
+  assert.deepEqual(desk.sent, []);
+});
 // The display that shows most of a rectangle, like Electron.
 function nearest(displays, { x, y, width, height }) {
   const shared = ({ bounds: b }) =>

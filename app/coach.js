@@ -17,12 +17,21 @@ function guide(card) {
       ? btn("pri", card.next, tell("next"))
       : h("button.link", { onclick: tell("next") }, card.skip),
   );
-  if (document.hasFocus()) $("title").focus();
+  focusIn();
+}
+function focusIn(last) {
+  (last ? $("row").lastElementChild : $("title"))?.focus();
 }
 sky.on((name, data) => {
   if (name === "guide") guide(data);
-  if (name === "focus")
-    (data ? $("row").lastElementChild : $("title"))?.focus();
+  if (name === "focus") focusIn(data);
+});
+// A Windows focus handoff can reach the page before the window's focus
+// event. Restore the guidance once, but never wrest focus from a control.
+window.addEventListener("focus", () => {
+  if (document.activeElement !== document.body) return;
+  if (!$("title")?.textContent) return;
+  ($("row").lastElementChild || $("title"))?.focus();
 });
 document.onkeydown = (event) => {
   if (

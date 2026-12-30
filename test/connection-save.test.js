@@ -15,12 +15,18 @@ function session(initial = {}, env = {}, disk = {}) {
   const handlers = {};
   const checks = [];
   const catalogs = [];
+  const plans = [];
   const writes = [];
   const ipcMain = new EventEmitter();
   ipcMain.handle = (name, fn) => (handlers[name] = fn);
   const mocks = {
     electron: {
-      app: { requestSingleInstanceLock: () => false, quit() {}, on() {} },
+      app: {
+        requestSingleInstanceLock: () => false,
+        quit() {},
+        on() {},
+        getPath: () => os.tmpdir(),
+      },
       ipcMain,
       globalShortcut: { unregister() {}, isRegistered: () => false },
       safeStorage: {
@@ -45,6 +51,30 @@ function session(initial = {}, env = {}, disk = {}) {
           return catalog.promise;
         }
         close() {}
+      },
+    },
+    "./antigravity": {
+      Server: class {
+        constructor(folder, model) {
+          this.model = model;
+          this.probe = Promise.withResolvers();
+          plans.push(this);
+        }
+        check() {
+          return this.probe.promise;
+        }
+        close() {
+          this.closed = true;
+          this.probe.reject(Error("Stopped"));
+        }
+      },
+      Antigravity: class {
+        constructor(key, options) {
+          this.server = options.server;
+        }
+        close() {
+          this.server?.close();
+        }
       },
     },
     "./updates": { Updates: class {} },
@@ -78,11 +108,12 @@ function session(initial = {}, env = {}, disk = {}) {
       `\nconfigPath = file;
       config = { provider: "chatgpt", ...initial };
       setup = { owns: () => true, send() {}, ended() {}, stopTrial() {} };
-      settings = () => ({ provider: provider(), model: config.models?.[provider()] });`,
+       settings = () => ({ provider: provider(), model: config.models?.[provider()] });
+       return { connect, stop };`,
     ["require", "process", "initial", "file"],
     { filename },
   );
-  boot(
+  const runtime = boot(
     (name) => mocks[name] ?? load(name),
     { platform: "win32", env: { ...env }, argv: [] },
     initial,
@@ -95,8 +126,23 @@ function session(initial = {}, env = {}, disk = {}) {
       model,
       key: "synthetic-" + model,
     });
-  return { checks, writes, invoke, connect, catalogs };
+  return { checks, writes, invoke, connect, catalogs, plans, runtime };
 }
+
+test("only the latest checked Antigravity session is handed to the first request", async () => {
+  const { invoke, plans, runtime } = session();
+  const choose = (model) =>
+    invoke("connect", { connection: "antigravity", model });
+  const previous = choose("gemini-helium-low");
+  const chosen = choose("gemini-4-hydrogen-low");
+  assert.equal(await previous, null);
+  assert.equal(plans[0].closed, true);
+  plans[1].probe.resolve();
+  assert.equal((await chosen).model, "gemini-4-hydrogen-low");
+  assert.equal(runtime.connect().server, plans[1]);
+  runtime.stop();
+  assert.equal(plans[1].closed, true);
+});
 
 test("More models checks just the chosen local model before switching", async () => {
   const root = "http://localhost:1234/v1";

@@ -66,10 +66,6 @@ const korean = {
     "현재 버전은 {version}입니다. 호환되는 새 버전이 없습니다.",
   "Opensky {version} is available":
     "Opensky {version}을(를) 사용할 수 있습니다",
-  "Current version {version}. Download the update now? You’ll choose when to restart.":
-    "현재 버전은 {version}입니다. 지금 업데이트를 다운로드할까요? 다시 시작할 시점은 직접 정할 수 있습니다.",
-  "Current version {version}. Open the release page to update this installation manually.":
-    "현재 버전은 {version}입니다. 릴리스 페이지를 열어 직접 업데이트하세요.",
   "Update downloaded": "업데이트 다운로드 완료",
   "Stop what Opensky is doing, then check for updates again to restart.":
     "Opensky의 작업을 중지한 뒤 업데이트를 다시 확인하여 재시작하세요.",
@@ -522,6 +518,25 @@ const korean = {
     "찾을 수 없습니다. 다른 이름을 입력해 보세요.",
   "Nothing found. Only models that can see are listed.":
     "찾을 수 없습니다. 이미지를 볼 수 있는 모델만 표시됩니다.",
+  "Install the Antigravity CLI, run “agy login” in a terminal, then try again.":
+    "Antigravity CLI를 설치하고 터미널에서 “agy login”을 실행한 다음 다시 시도하세요.",
+  "Antigravity didn’t start safely. Update its CLI and try again.":
+    "Antigravity가 안전하게 시작되지 않았습니다. CLI를 업데이트하고 다시 시도하세요.",
+  "Antigravity stopped. Try again.":
+    "Antigravity가 중지되었습니다. 다시 시도하세요.",
+  "Antigravity usage limit reached.": "Antigravity 사용 한도에 도달했습니다.",
+  "Antigravity couldn’t answer. Try again.":
+    "Antigravity가 답하지 못했습니다. 다시 시도하세요.",
+  "This private build updates manually. Download a new installer from the private repository.":
+    "이 비공개 빌드는 수동으로 업데이트합니다. 비공개 저장소에서 새 설치 파일을 다운로드하세요.",
+  "Current version {version}. Download a new installer from the private repository.":
+    "현재 버전 {version}. 비공개 저장소에서 새 설치 파일을 다운로드하세요.",
+  "Antigravity returned an unreadable reply. Try a shorter request.":
+    "Antigravity의 응답을 읽을 수 없습니다. 더 짧게 요청해 보세요.",
+  "Antigravity hit its output limit. Try a shorter request.":
+    "Antigravity가 출력 한도에 도달했습니다. 더 짧게 요청해 보세요.",
+  "Antigravity didn’t finish its reply. Try again.":
+    "Antigravity가 응답을 마치지 못했습니다. 다시 시도하세요.",
   "Uses the plan you already have": "이미 사용 중인 요금제를 사용합니다",
   "Private and free. One 1.9 GB download.":
     "비공개이며 무료입니다. 1.9GB를 한 번 다운로드합니다.",
@@ -537,6 +552,14 @@ const korean = {
   "Say it instead of typing": "입력하는 대신 말하세요",
   "You can still type": "계속 입력할 수 있습니다",
   "Start listening when Opensky opens": "Opensky를 열 때 듣기 시작",
+  "Read answers aloud": "답변을 소리 내어 읽기",
+  "Task mode": "작업 모드",
+  Quick: "빠르게",
+  Mission: "미션",
+  "More checks. May cost more.": "더 꼼꼼히 확인하며 비용이 늘 수 있습니다.",
+  "Paused · The model didn’t verify the result.":
+    "일시 정지 · 모델이 결과를 확인하지 못했습니다.",
+  "With a voice on {computer}": "{computer}에 있는 음성을 사용합니다",
   "{service} hears you directly while you talk.":
     "말하는 동안 {service}에서 음성을 직접 듣습니다.",
   "Turn speech into text on {computer}": "{computer}에서 음성을 텍스트로 변환",
@@ -557,8 +580,8 @@ const korean = {
   "Every click and keystroke": "모든 클릭과 키 입력",
   "Slower. You approve each step.": "더 느립니다. 단계마다 승인합니다.",
   Never: "안 함",
-  "Never asks": "확인하지 않음",
-  "Opensky acts without checking with you.": "Opensky가 확인 없이 작업합니다.",
+  "Skips model approvals. Numbered clicks, browser actions and workflow steps can still ask.":
+    "모델 작업의 승인을 건너뜁니다. 번호 클릭, 브라우저 작업 및 워크플로 단계에는 여전히 확인이 필요할 수 있습니다.",
   "A wrong click could send, buy or delete something. Stop still works at any time.":
     "잘못 클릭하면 전송, 구매 또는 삭제될 수 있습니다. 언제든지 중지할 수 있습니다.",
   "You can always say or press Stop.":
@@ -716,6 +739,8 @@ const korean = {
   "Keep it on {computer}": "{computer}에서만 사용",
   "Use an API key": "API 키 사용",
   "Connect your own server": "내 서버 연결",
+  "For Claude, choose Connect your own server and use https://api.anthropic.com/v1 with an Anthropic API key.":
+    "Claude를 사용하려면 내 서버 연결을 선택하고 https://api.anthropic.com/v1 주소와 Anthropic API 키를 입력하세요.",
   "On your network or online, if it’s OpenAI compatible.":
     "OpenAI 호환 서버라면 내부 네트워크와 온라인 모두 가능합니다.",
   "Keep {service}": "{service} 유지",
@@ -1394,6 +1419,23 @@ const simplifiedChinese = {
   "Nothing found. Try another name.": "未找到。请尝试其他名称。",
   "Nothing found. Only models that can see are listed.":
     "未找到。仅列出能看图的模型。",
+  "Install the Antigravity CLI, run “agy login” in a terminal, then try again.":
+    "请安装 Antigravity CLI，在终端运行“agy login”，然后重试。",
+  "Antigravity didn’t start safely. Update its CLI and try again.":
+    "Antigravity 未能安全启动。请更新其 CLI 后重试。",
+  "Antigravity stopped. Try again.": "Antigravity 已停止。请重试。",
+  "Antigravity usage limit reached.": "已达到 Antigravity 使用上限。",
+  "Antigravity couldn’t answer. Try again.": "Antigravity 无法回答。请重试。",
+  "This private build updates manually. Download a new installer from the private repository.":
+    "此私有版本需要手动更新。请从私有仓库下载新的安装程序。",
+  "Current version {version}. Download a new installer from the private repository.":
+    "当前版本 {version}。请从私有仓库下载新的安装程序。",
+  "Antigravity returned an unreadable reply. Try a shorter request.":
+    "无法读取 Antigravity 的回复。请尝试更简短的请求。",
+  "Antigravity hit its output limit. Try a shorter request.":
+    "Antigravity 已达输出上限。请尝试更简短的请求。",
+  "Antigravity didn’t finish its reply. Try again.":
+    "Antigravity 未完成回复。请重试。",
   "Uses the plan you already have": "使用你已有的套餐",
   "Private and free. One 1.9 GB download.": "私密且免费。只需下载一次 1.9 GB。",
   "API key": "API 密钥",
@@ -1408,6 +1450,13 @@ const simplifiedChinese = {
   "Say it instead of typing": "用说话代替打字",
   "You can still type": "你仍可以打字",
   "Start listening when Opensky opens": "打开 Opensky 时开始聆听",
+  "Read answers aloud": "朗读回答",
+  "Task mode": "任务模式",
+  Quick: "快速",
+  Mission: "任务",
+  "More checks. May cost more.": "核对更多，可能消耗更多额度。",
+  "Paused · The model didn’t verify the result.": "已暂停 · 模型未能核实结果。",
+  "With a voice on {computer}": "使用{computer}上的语音",
   "{service} hears you directly while you talk.":
     "说话时，{service} 会直接听到你的声音。",
   "Turn speech into text on {computer}": "在{computer}上把语音转成文字",
@@ -1428,8 +1477,8 @@ const simplifiedChinese = {
   "Every click and keystroke": "每次点按和按键",
   "Slower. You approve each step.": "较慢。每一步都由你批准。",
   Never: "从不",
-  "Never asks": "从不询问",
-  "Opensky acts without checking with you.": "Opensky 会直接操作，不再询问。",
+  "Skips model approvals. Numbered clicks, browser actions and workflow steps can still ask.":
+    "跳过模型操作的确认。点击编号、浏览器操作和工作流程步骤仍可能需要确认。",
   "A wrong click could send, buy or delete something. Stop still works at any time.":
     "误点可能会发送、购买或删除内容。你仍可随时停止。",
   "You can always say or press Stop.": "你随时可以说“停止”或按停止。",
@@ -1579,6 +1628,8 @@ const simplifiedChinese = {
   "Keep it on {computer}": "保留在{computer}上",
   "Use an API key": "使用 API 密钥",
   "Connect your own server": "连接你自己的服务器",
+  "For Claude, choose Connect your own server and use https://api.anthropic.com/v1 with an Anthropic API key.":
+    "要使用 Claude，请选择“连接你自己的服务器”，输入 https://api.anthropic.com/v1 和 Anthropic API 密钥。",
   "On your network or online, if it’s OpenAI compatible.":
     "只要兼容 OpenAI，本地网络或在线均可。",
   "Keep {service}": "继续使用 {service}",
@@ -1785,10 +1836,6 @@ const simplifiedChinese = {
   "You’re running {version}. No newer compatible download is available.":
     "当前版本为 {version}，没有可用的兼容更新。",
   "Opensky {version} is available": "Opensky {version} 已发布",
-  "Current version {version}. Download the update now? You’ll choose when to restart.":
-    "当前版本为 {version}。现在下载更新吗？你可以自行选择重启时间。",
-  "Current version {version}. Open the release page to update this installation manually.":
-    "当前版本为 {version}。请打开发行页面手动更新。",
   "Download update": "下载更新",
   "View release": "查看版本",
   "Update downloaded": "更新已下载",
@@ -2313,6 +2360,24 @@ const traditionalChinese = {
   "Nothing found. Try another name.": "找不到。請試試其他名稱。",
   "Nothing found. Only models that can see are listed.":
     "找不到。僅列出能看圖的模型。",
+  "Install the Antigravity CLI, run “agy login” in a terminal, then try again.":
+    "請安裝 Antigravity CLI，在終端機執行「agy login」，然後再試一次。",
+  "Antigravity didn’t start safely. Update its CLI and try again.":
+    "Antigravity 未能安全啟動。請更新其 CLI 後再試一次。",
+  "Antigravity stopped. Try again.": "Antigravity 已停止。請再試一次。",
+  "Antigravity usage limit reached.": "已達到 Antigravity 使用上限。",
+  "Antigravity couldn’t answer. Try again.":
+    "Antigravity 無法回答。請再試一次。",
+  "This private build updates manually. Download a new installer from the private repository.":
+    "此私有版本需要手動更新。請從私有儲存庫下載新的安裝程式。",
+  "Current version {version}. Download a new installer from the private repository.":
+    "目前版本 {version}。請從私有儲存庫下載新的安裝程式。",
+  "Antigravity returned an unreadable reply. Try a shorter request.":
+    "無法讀取 Antigravity 的回覆。請試試更簡短的請求。",
+  "Antigravity hit its output limit. Try a shorter request.":
+    "Antigravity 已達輸出上限。請試試更簡短的請求。",
+  "Antigravity didn’t finish its reply. Try again.":
+    "Antigravity 未完成回覆。請再試一次。",
   "Uses the plan you already have": "使用你現有的方案",
   "Private and free. One 1.9 GB download.": "私密且免費，只需下載一次 1.9 GB。",
   "API key": "API 金鑰",
@@ -2327,6 +2392,13 @@ const traditionalChinese = {
   "Say it instead of typing": "以語音代替打字",
   "You can still type": "你仍可以打字",
   "Start listening when Opensky opens": "開啟 Opensky 時開始聆聽",
+  "Read answers aloud": "朗讀回答",
+  "Task mode": "任務模式",
+  Quick: "快速",
+  Mission: "任務",
+  "More checks. May cost more.": "核對更多，可能消耗更多額度。",
+  "Paused · The model didn’t verify the result.": "已暫停 · 模型未能核實結果。",
+  "With a voice on {computer}": "使用{computer}上的語音",
   "{service} hears you directly while you talk.":
     "說話時，{service} 會直接聽到你的聲音。",
   "Turn speech into text on {computer}": "在{computer}上把語音轉成文字",
@@ -2347,8 +2419,8 @@ const traditionalChinese = {
   "Every click and keystroke": "每次點按和按鍵",
   "Slower. You approve each step.": "較慢，每一步都由你核准。",
   Never: "從不",
-  "Never asks": "從不詢問",
-  "Opensky acts without checking with you.": "Opensky 會直接操作，不再詢問。",
+  "Skips model approvals. Numbered clicks, browser actions and workflow steps can still ask.":
+    "略過模型操作的確認。點擊編號、瀏覽器操作和工作流程步驟仍可能需要確認。",
   "A wrong click could send, buy or delete something. Stop still works at any time.":
     "誤按可能會傳送、購買或刪除內容。你仍可隨時停止。",
   "You can always say or press Stop.": "你隨時可以說「停止」或按停止。",
@@ -2499,6 +2571,8 @@ const traditionalChinese = {
   "Keep it on {computer}": "保留在{computer}上",
   "Use an API key": "使用 API 金鑰",
   "Connect your own server": "連接你自己的伺服器",
+  "For Claude, choose Connect your own server and use https://api.anthropic.com/v1 with an Anthropic API key.":
+    "若要使用 Claude，請選擇「連接你自己的伺服器」，輸入 https://api.anthropic.com/v1 和 Anthropic API 金鑰。",
   "On your network or online, if it’s OpenAI compatible.":
     "只要相容 OpenAI，區域網路或線上皆可。",
   "Keep {service}": "繼續使用 {service}",
@@ -2705,10 +2779,6 @@ const traditionalChinese = {
   "You’re running {version}. No newer compatible download is available.":
     "目前版本為 {version}，沒有可用的相容更新。",
   "Opensky {version} is available": "Opensky {version} 已推出",
-  "Current version {version}. Download the update now? You’ll choose when to restart.":
-    "目前版本為 {version}。要立即下載更新嗎？你可以自行選擇重新啟動的時間。",
-  "Current version {version}. Open the release page to update this installation manually.":
-    "目前版本為 {version}。請開啟版本發布頁面手動更新。",
   "Download update": "下載更新",
   "View release": "檢視版本",
   "Update downloaded": "更新已下載",

@@ -1,6 +1,6 @@
 const { languageCode } = require("./languages");
 const { localModel, studioId } = require("./local-services");
-const { normalizeBaseUrl } = require("./gateway-url");
+const { normalizeBaseUrl, checkAnthropicKey } = require("./gateway-url");
 // “clicks” is from earlier versions. Settings no longer offers it.
 const reviewModes = ["matters", "all", "never"];
 // Earlier versions also had “clicks”, or saved no answer at all. Both ask only
@@ -90,6 +90,7 @@ const defaults = {
   studio: "",
   minicpm: "MiniCPM-o 4.5",
   chatgpt: "",
+  antigravity: "gemini-helium-low",
 };
 
 // Keep existing fallback priority so adding another key does not reroute requests.
@@ -174,6 +175,7 @@ function saveConfig(config, prefs, storage, env = process.env) {
   // Settings resubmits the previous approval level on every save. A new
   // connection or custom API root must not inherit it silently.
   const customRoot = id === "custom" ? normalizeBaseUrl(prefs.baseUrl) : null;
+  checkAnthropicKey(customRoot, key);
   const connectionChanged =
     !!config.provider &&
     (id !== config.provider ||

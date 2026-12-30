@@ -70,6 +70,7 @@ async function main() {
   }
   const output = folder("whisper");
   await download(output);
+  const localOnly = process.argv.includes("--local-only");
   compile({
     name: "Speech recognition",
     source,
@@ -78,6 +79,13 @@ async function main() {
     builds: serverBuilds("whisper-server"),
     output,
   });
+  if (localOnly) {
+    const build = join(output, ".build");
+    const ordinary = build + "-local";
+    if (fs.existsSync(ordinary))
+      fs.rmSync(ordinary, { recursive: true, force: true });
+    if (fs.existsSync(build)) fs.renameSync(build, ordinary);
+  }
 }
 main().catch((e) => {
   console.error(e.message);

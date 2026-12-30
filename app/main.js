@@ -71,6 +71,7 @@ const {
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
 const { Subscription, Server } = require("./codex");
+const { Antigravity, Server: AntigravityServer } = require("./antigravity");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
@@ -166,6 +167,13 @@ const {
   macText,
 } = require("./input-guard");
 const { idleSince } = require("./idle");
+const {
+  memoryCommand,
+  memoryContext,
+  manageMemory,
+  recordExchange,
+  memoryError,
+} = require("./memory");
 const { x11Idle } = require("./x11-idle");
 const { language, translate } = require("./i18n");
 let locale = "en";
@@ -835,7 +843,8 @@ function change(name, value) {
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
   write(next);
-  if (name === "oneWindow" || name === "shareControls") request = undefined;
+  if (["oneWindow", "shareControls", "agentMode"].includes(name))
+    request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
   // These shape a session, so the next request starts a new one.
@@ -848,6 +857,7 @@ function change(name, value) {
       "voice",
       "shareControls",
       "oneWindow",
+      "agentMode",
     ].includes(name)
   )
     stop();
@@ -873,6 +883,7 @@ function settings() {
     updatesItself: updates.installs(),
     updateProgress,
     provider: connection,
+    agentMode: config.agentMode === "mission" ? "mission" : "quick",
     configured: configured(),
     model: modelSettings(config, providerEnv)[connection] || chosen,
     models: modelSettings(config, providerEnv),
@@ -903,6 +914,7 @@ function settings() {
     startAtLoginError: loginStatus.error,
     startedAtLogin,
     voice: config.voice !== false,
+    speak: config.speak === true,
     autoListen: listensOnOpen(config, {
       voiceHere: !!whisper,
       direct: hearsDirectly(),
@@ -1056,8 +1068,11 @@ handle("shortcut", async (action, value) => {
 // Connect only after the service accepted the key. Until then, the AI that
 // worked before stays in place. Only the latest choice can replace it.
 let connectionRequest = 0;
+let checkingPlan, readyPlan;
 handle("connect", async (choice) => {
   const request = ++connectionRequest;
+  checkingPlan?.close();
+  checkingPlan = null;
   const { connection, model, key = "", address } = choice || {};
   if (typeof key !== "string" || typeof model !== "string")
     throw Error("Choose a model first.");
@@ -1085,6 +1100,7 @@ handle("connect", async (choice) => {
   // Setup chooses from the signed-in catalog. A ChatGPT shortcut in
   // Settings can name a model this account doesn't offer.
   const checkModel = same && connection === "chatgpt";
+  const checkPlan = connection === "antigravity" && !same;
   // Setup tests the selection before sending the address. More models in
   // Settings reuses the saved address and has only fetched the catalogue.
   const checkLocal =
@@ -1092,8 +1108,10 @@ handle("connect", async (choice) => {
     address === undefined &&
     localServer(next.customBaseUrl) &&
     model !== config.models?.custom;
+  let checkedPlan;
   if (
     checkModel ||
+    checkPlan ||
     checkLocal ||
     (slots[connection] && connection !== "custom" && (key || !same))
   ) {
@@ -1102,6 +1120,18 @@ handle("connect", async (choice) => {
         const available = await account(false);
         if (!available.some((m) => m.id === model))
           throw Error("Select an available ChatGPT vision model in Settings.");
+      } else if (checkPlan) {
+        const server = (checkingPlan = new AntigravityServer(
+          antigravityFolder(),
+          model,
+        ));
+        try {
+          await server.check();
+          if (request === connectionRequest) checkedPlan = server;
+        } finally {
+          if (checkingPlan === server) checkingPlan = null;
+          if (!checkedPlan) server.close();
+        }
       } else if (checkLocal) {
         const { models } = await inspectServer(
           next.customBaseUrl,
@@ -1118,7 +1148,13 @@ handle("connect", async (choice) => {
     }
     if (request !== connectionRequest) return null;
     // Keep settings and setup progress saved during the check.
-    if (config !== original) next = prepare();
+    if (config !== original)
+      try {
+        next = prepare();
+      } catch (error) {
+        checkedPlan?.close();
+        throw error;
+      }
   }
   // A new AI never inherits permission to be sent sound as soon as the
   // bar opens. A “no” to listening stays a no.
@@ -1130,9 +1166,22 @@ handle("connect", async (choice) => {
     !!routerList?.find((m) => m.id === model)?.audio;
   next.onboarded = !!config.onboarded;
   const before = reviewMode();
-  write(next);
+  try {
+    write(next);
+  } catch (error) {
+    checkedPlan?.close();
+    throw error;
+  }
   chosen = "";
   stop();
+  if (checkedPlan && !checkedPlan.closed) {
+    readyPlan = checkedPlan;
+    idleTimer = setTimeout(() => {
+      readyPlan?.close();
+      readyPlan = null;
+    }, idleTime());
+    idleTimer.unref();
+  }
   refreshSettings();
   // “Never ask” was a choice for the AI they had. Say that it ended.
   if (next.reviewMode !== before)
@@ -1705,14 +1754,29 @@ function clearOverlay() {
     overlay.webContents.send("clear");
   }
 }
+// Listing the screens takes Windows about a second and reads no picture. Do it
+// while somebody types, and use that list once. Which screen to share is still
+// decided when the request needs it.
+let listed;
+function listScreens() {
+  const list = desktopCapturer.getSources({
+    types: ["screen"],
+    thumbnailSize: { width: 0, height: 0 },
+  });
+  list.catch(() => {});
+  return { list, at: performance.now() };
+}
+function screens() {
+  const ready = listed;
+  listed = null;
+  return (ready && performance.now() - ready.at < 30000 ? ready : listScreens())
+    .list;
+}
 const sharing = createShare(async () => {
   if (windowOnly.active) return windowOnly.source();
   const selected = driver.gnome && driver.portal.bounds;
   if (driver.gnome && !selected) return null;
-  const sources = await desktopCapturer.getSources({
-    types: ["screen"],
-    thumbnailSize: { width: 0, height: 0 },
-  });
+  const sources = await screens();
   if (!driver.gnome)
     return workScreen.source(
       sources,
@@ -1873,6 +1937,7 @@ function cancel({ keepWarm = true } = {}) {
   if (!numbers.active) clearOverlay();
 }
 function stop(message = "") {
+  if (request) delete request.archive;
   const blocked = message && guard.blocked && guard.reason;
   windowOnly.clear();
   candidate = undefined;
@@ -1888,6 +1953,10 @@ function stop(message = "") {
   left = { pictures };
   live?.close();
   live = null;
+  checkingPlan?.close();
+  checkingPlan = null;
+  readyPlan?.close();
+  readyPlan = null;
   // Ends GNOME's screen sharing. Only a new command or voice session opens it.
   driver.close?.();
   // Release the OCR pool with the session; a new one is built on demand.
@@ -1908,6 +1977,9 @@ function listeningTip() {
     ? tr("Opensky · Sharing screen and microphone")
     : tr("Opensky · Listening");
 }
+// These two take seconds to start, and forget the conversation when they close.
+const idleTime = () =>
+  ["chatgpt", "antigravity"].includes(provider()) ? 600000 : 90000;
 function finish(message, kind = "done") {
   clearThinkingBar();
   if (guard.unverified || guard.unverifiedClick) {
@@ -1961,7 +2033,7 @@ function finish(message, kind = "done") {
     idleTimer = setTimeout(() => {
       live?.close();
       live = null;
-    }, 90000);
+    }, idleTime());
   }
 }
 // Only monitor physical input while a model is deciding what to do.
@@ -3058,6 +3130,19 @@ let chosen = "";
 function configured() {
   return Boolean(config.provider || availableKey(config, providerEnv));
 }
+const antigravityFolder = () =>
+  path.join(app.getPath("userData"), "antigravity");
+function memoryScope() {
+  const mode = provider();
+  if (mode === "minicpm") return "";
+  const root =
+    mode === "custom"
+      ? config.customBaseUrl
+      : ["ollama", "studio"].includes(mode)
+        ? endpoint(mode)
+        : "";
+  return JSON.stringify([mode, root, modelSettings(config, providerEnv)[mode]]);
+}
 function connect() {
   if (waylandOnly) throw Error(tr(localOnlyMessage));
   if (!configured())
@@ -3074,6 +3159,7 @@ function connect() {
     throw Error("Check your " + serviceName(mode) + " API key.");
   const Client = {
     chatgpt: Subscription,
+    antigravity: Antigravity,
     openai: OpenAI,
     google: Google,
     api: Live,
@@ -3089,6 +3175,13 @@ function connect() {
     deepseek: DeepSeek,
     custom: CustomGateway,
   }[mode];
+  const model = modelSettings(config, providerEnv)[mode];
+  const server =
+    mode === "antigravity" && readyPlan?.model === model && !readyPlan.closed
+      ? readyPlan
+      : undefined;
+  if (readyPlan !== server) readyPlan?.close();
+  readyPlan = null;
   let settled;
   // Only when a request is on its way. While somebody is still talking, the
   // bar stays, with Stop in reach.
@@ -3137,7 +3230,16 @@ function connect() {
     prepare,
     tr: trace,
     provider: mode,
-    model: modelSettings(config, providerEnv)[mode],
+    readOnly: () => request?.readOnly === true,
+    agentMode:
+      config.agentMode === "mission" && mode !== "minicpm"
+        ? "mission"
+        : "quick",
+    model,
+    ...(mode === "google" && config.reasoningEffort
+      ? { reasoningEffort: config.reasoningEffort }
+      : {}),
+    ...(mode === "antigravity" ? { folder: antigravityFolder(), server } : {}),
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(mode === "here" ? { server: () => onDevice.start() } : {}),
     speed: config.speed,
@@ -3151,6 +3253,8 @@ function connect() {
     preferences: [
       languageInstructions(config.language),
       config.preferences,
+      (config.memories || config.histories) &&
+        memoryContext(memoryScope(), config, safeStorage),
       windowOnly.active &&
         "Only the selected window is shared. Use single native buttons at their centers, plain text or navigation keys. Use Page Up and Page Down to scroll. No global shortcuts, pointer gestures, app launches, clipboard or recording.",
     ]
@@ -3228,8 +3332,37 @@ function connect() {
       return act(steps);
     },
     // After doing something, a few words are enough. An answer stays open.
-    done: (message) =>
-      message.startsWith("Paused · ")
+    done: (message) => {
+      const scope = request?.archive;
+      if (scope) delete request.archive;
+      if (
+        scope &&
+        !voice &&
+        !lesson &&
+        !request.readOnly &&
+        !guard.unverified &&
+        !guard.unverifiedClick &&
+        !guard.unverifiedLaunch &&
+        !guard.unfinished &&
+        !message.startsWith("Paused · ")
+      ) {
+        if (scope === memoryScope()) {
+          try {
+            recordExchange(
+              request.text,
+              message,
+              scope,
+              config,
+              safeStorage,
+              write,
+            );
+          } catch {
+            // Never retry an action because local storage failed.
+            message += "\nHistory could not be saved.";
+          }
+        }
+      }
+      return message.startsWith("Paused · ")
         ? stop(message)
         : // It ended without a word although a step is still missing.
           guard.unfinished && /^done[.!]?$/i.test(message)
@@ -3239,7 +3372,8 @@ function connect() {
               acted && message.length <= 48 && !/[\n?]/.test(message)
                 ? "done"
                 : "reply",
-            ),
+            );
+    },
     // A door or a cough isn't a request that went wrong.
     missed: (brief) =>
       finish(brief ? "" : tr("Didn’t catch that. Try again?"), "missed"),
@@ -3267,7 +3401,7 @@ function connect() {
       progress(text);
     },
     displayVersion: () => displayVersion,
-    frame: async (background = false, working = false) => {
+    frame: async (background = false, working = false, fresh = false) => {
       const token = epoch;
       // A live conversation follows the person too, but only between requests.
       if (background !== true) await followScreen();
@@ -3299,9 +3433,9 @@ function connect() {
       )
         phase = working ? "request" : "listening";
       // A picture from a moment ago comes with the counts from back then.
-      const { frame, hands } = (!windowOnly.active &&
-        background !== true &&
-        guard.takeFrame()) || {
+      const cached =
+        !windowOnly.active && background !== true && guard.takeFrame();
+      const { frame, hands } = (!fresh && cached) || {
         hands: guard.hands(),
         frame: await media("frame", phase),
       };
@@ -3476,7 +3610,14 @@ ipcMain.on("warm", () => {
   if (lesson || waylandOnly) return;
   // Stop ended the reader that tells where keys go. Starting it reads nothing.
   guard.access.warm?.();
-  if (!configured() || provider() !== "chatgpt" || live || busy || voice)
+  if (windows && configured() && !busy && !voice) listed = listScreens();
+  if (
+    !configured() ||
+    !["chatgpt", "antigravity"].includes(provider()) ||
+    live ||
+    busy ||
+    voice
+  )
     return;
   try {
     const candidate = connect();
@@ -3492,7 +3633,7 @@ ipcMain.on("warm", () => {
         candidate.close();
         live = null;
       }
-    }, 90000);
+    }, idleTime());
   } catch {
     // Reported when they send the request.
   }
@@ -3799,6 +3940,23 @@ ipcMain.on("command", (event, input, editor) => {
   if (!fromBar(event) || typeof input !== "string") return;
   if (!input.trim()) return;
   if (waylandOnly) return waylandCommand(event, input);
+  if (memoryCommand(input)) {
+    if (reviewing() || !bar.isFocused() || lesson || editor) return;
+    request = null;
+    stop();
+    try {
+      const text = manageMemory(
+        input,
+        memoryScope(),
+        config,
+        safeStorage,
+        write,
+      );
+      return end("memory", text);
+    } catch {
+      return end("memory", memoryError);
+    }
+  }
   const handled = manageLearning(input, editor);
   if (handled) return handled;
   const task = desktopCommand(input);
@@ -3812,7 +3970,7 @@ ipcMain.on("command", (event, input, editor) => {
     return runBrowser(command);
   }
   rememberRequest(input);
-  return run(input, request.number);
+  return run(input, request.number, true);
 });
 // Buttons in the bar only name a step. They never carry a request or approve.
 let confirmUpdate;
@@ -3886,7 +4044,7 @@ ipcMain.on("next", (event, act, updateRequest) => {
     number,
   );
 });
-async function run(input, command) {
+async function run(input, command, typed = false) {
   if (desktopCommand(input))
     return end("note", tr("Type computer commands in the bar."));
   if (windowOnly.active && !windowOnly.pin) {
@@ -3994,10 +4152,18 @@ async function run(input, command) {
         return;
       }
       const client = connect();
-      const request = client.ask(input);
+      if (
+        typed &&
+        config.histories &&
+        request?.text === input &&
+        !lesson &&
+        !voice
+      )
+        request.archive = memoryScope();
+      const response = client.ask(input);
       // Realtime starts its own epoch synchronously inside ask().
       const requestEpoch = epoch;
-      await request.catch((e) => {
+      await response.catch((e) => {
         if (requestEpoch === epoch) client.fail(e.message);
       });
     }
@@ -4049,6 +4215,8 @@ function cleanup() {
   closeLabelWorker();
   live?.close();
   live = null;
+  checkingPlan?.close();
+  readyPlan?.close();
   auth?.close();
   auth = null;
   whisper?.close();
@@ -4107,12 +4275,13 @@ else
       ...primary().bounds,
     });
     overlay.setIgnoreMouseEvents(true);
-    if (process.platform === "win32") {
-      overlay.setContentProtection(true);
-      const needed = !driver.leftOut(overlay.getNativeWindowHandle());
-      overlay.setContentProtection(false);
-      unseen = new Unseen({ win: overlay, needed, showing: () => pointing });
-    }
+    // Windows only says so for a window that's on screen, so ask each time.
+    if (process.platform === "win32")
+      unseen = new Unseen({
+        win: overlay,
+        needed: () => !driver.leftOut(overlay.getNativeWindowHandle()),
+        showing: () => pointing,
+      });
     bar = windowFor("bar", compact);
     if (windows) trueFocus(bar, () => driver.active());
     toBar = mail(bar.webContents);
@@ -4216,6 +4385,7 @@ else
     });
     const unchanged = watchDisplays(screen, mac);
     function displayChanged(_, display, metrics) {
+      listed = null;
       if (bar.isDestroyed()) return;
       if (unchanged(display, metrics)) return position();
       if (

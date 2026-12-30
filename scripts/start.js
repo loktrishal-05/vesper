@@ -13,6 +13,7 @@ const child = spawn(
     ...process.argv.slice(3),
   ],
   {
+    cwd: require("node:path").resolve(__dirname, ".."),
     env,
     stdio: "inherit",
   },

@@ -102,7 +102,7 @@ function appendTool(call, part) {
 }
 
 // The message in a reply that arrived in one piece, if the model finished it.
-function wholeMessage(result) {
+function wholeMessage(result, { stopFinishesTool = false } = {}) {
   if (result == null) return;
   if (!object(result) || result.error != null || result.type === "error")
     invalid();
@@ -116,11 +116,15 @@ function wholeMessage(result) {
   if (message != null && !object(message)) invalid();
   // Some gateways omit finish_reason. When present, it must match the
   // reply before we save an answer in history or dispatch a tool.
-  const expected = message?.tool_calls?.length ? "tool_calls" : "stop";
+  const hasTool = !!message?.tool_calls?.length;
+  const finishOk =
+    choice.finish_reason === undefined ||
+    choice.finish_reason === (hasTool ? "tool_calls" : "stop") ||
+    (stopFinishesTool && hasTool && choice.finish_reason === "stop");
   if (
     choice.error != null ||
     (choice.index !== undefined && choice.index !== 0) ||
-    (choice.finish_reason !== undefined && choice.finish_reason !== expected)
+    !finishOk
   )
     invalid();
   if (message == null) return message;
@@ -135,7 +139,14 @@ function wholeMessage(result) {
   return message;
 }
 
-async function readMessage(response, signal, onText, label = "the model") {
+async function readMessage(
+  response,
+  signal,
+  onText,
+  label = "the model",
+  options = {},
+) {
+  const { stopFinishesTool = false } = options;
   const type = response.headers?.get?.("content-type") ?? "";
   if (!/^\s*text\/event-stream\s*(?:;|$)/i.test(type)) {
     signal?.throwIfAborted();
@@ -147,7 +158,7 @@ async function readMessage(response, signal, onText, label = "the model") {
       throw Error("Invalid response from " + label + ".");
     }
     signal?.throwIfAborted();
-    return wholeMessage(result);
+    return wholeMessage(result, options);
   }
 
   const message = { role: "assistant", content: null };
@@ -211,8 +222,11 @@ async function readMessage(response, signal, onText, label = "the model") {
     // arguments. Only an explicit, matching finish reason commits the choice.
     if (choice.finish_reason == null) continue;
     if (call) {
+      const finished =
+        choice.finish_reason === "tool_calls" ||
+        (stopFinishesTool && choice.finish_reason === "stop");
       if (
-        choice.finish_reason !== "tool_calls" ||
+        !finished ||
         !call.id.trim() ||
         !call.function.name.trim() ||
         !object(parse(call.function.arguments))

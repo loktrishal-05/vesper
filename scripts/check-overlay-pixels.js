@@ -11,9 +11,13 @@ async function checkOverlayPixels(page) {
     scale: 1,
   });
   try {
-    assert.deepEqual(
-      await run("[innerWidth, innerHeight, devicePixelRatio]"),
-      [1707, 960, 1.5],
+    const [width, height, dpr] = await run(
+      "[innerWidth, innerHeight, devicePixelRatio]",
+    );
+    assert.deepEqual([width, height], [1707, 960]);
+    assert(
+      Math.abs(dpr - 1.5) < 1e-6,
+      "Device pixel ratio differs from emulation",
     );
     for (const [x, y, px, py] of [
       [790, 10, 2022, 14],

@@ -206,6 +206,43 @@ function desktopCall(id, ...steps) {
   return { ...tool, id, params: { ...tool.params, arguments: { steps } } };
 }
 
+test("ChatGPT Mission asks for a fresh picture before accepting completion", async () => {
+  const { bot, events } = client(Mock, { agentMode: "mission" });
+  const finished = {
+    method: "turn/completed",
+    params: { threadId: "test", turn: { id: "turn", status: "completed" } },
+  };
+  const claim = desktopCall(1);
+  claim.params.arguments.mission = {
+    status: "done",
+    doneWhen: ["The report is open"],
+    evidence: "The report title is visible",
+    reply: "The report is open.",
+  };
+  await bot.ask("Open the report");
+  await bot.receive(
+    desktopCall(
+      3,
+      { action: "press", text: "tab", effect: "none" },
+      { action: "click", x: 500, y: 500, effect: "none" },
+    ),
+  );
+  assert.deepEqual(events, ["frame"]);
+  assert.match(
+    bot.server.messages.at(-1).result.contentItems[0].text,
+    /same screenshot/,
+  );
+  await bot.receive(claim);
+  assert.deepEqual(events, ["frame", "frame"]);
+  const { contentItems } = bot.server.messages.at(-1).result;
+  assert.match(contentItems[0].text, /not accepted yet/);
+  assert.equal(contentItems[1].imageUrl, "sample");
+  await bot.receive({ ...claim, id: 2 });
+  await bot.receive(finished);
+  assert.deepEqual(events, ["frame", "frame", "The report is open."]);
+  bot.close();
+});
+
 test("ChatGPT binds a shared reference and never replans an invalid batch that contains one", async () => {
   const sent = [];
   const step = {
@@ -684,7 +721,7 @@ for (const [bad, hint] of [
   });
 }
 
-test("a rejected app and shortcut share one correction, only on the first call", async () => {
+test("a rejected app and shortcut share two corrections in a row, and never run", async () => {
   const app = { action: "open", effect: "none", text: "Firefox" };
   const key = { action: "press", effect: "none", text: "meta" };
   const click = { action: "click", effect: "none", x: 110, y: 450 };
@@ -692,8 +729,10 @@ test("a rejected app and shortcut share one correction, only on the first call",
     const { bot, events } = client();
     await bot.ask("Find Firefox");
     await bot.receive(desktopCall(1, first));
+    await bot.receive(desktopCall(2, key));
+    if (first === click) await bot.receive(desktopCall(3, app));
     await assert.rejects(
-      bot.receive(desktopCall(2, key)),
+      bot.receive(desktopCall(4, key)),
       /Unsupported shortcut/,
     );
     assert.deepEqual(
@@ -704,8 +743,10 @@ test("a rejected app and shortcut share one correction, only on the first call",
   const { bot, events } = client();
   await bot.ask("Find Firefox");
   await bot.receive(desktopCall(1, key));
+  const nowhere = { action: "copy_region", effect: "none" };
+  await bot.receive(desktopCall(2, nowhere));
   await assert.rejects(
-    bot.receive(desktopCall(2, { action: "copy_region", effect: "none" })),
+    bot.receive(desktopCall(3, nowhere)),
     /Invalid position/,
   );
   assert.deepEqual(events, ["frame"]);
@@ -956,6 +997,33 @@ test("ChatGPT can add a missing effect once, and nothing runs before that", asyn
   await bot.receive(call(2, [{ ...box, effect: "none" }]));
   assert.deepEqual(events, ["frame", [{ ...box, effect: "none" }], "frame"]);
   await assert.rejects(bot.receive(call(3, [box])), /invalid response/);
+});
+test("ChatGPT can replan a click after another action twice in a row, and nothing runs", async () => {
+  const { bot, events } = client(Mock, {
+    bind: () => async (steps) => void events.push(steps),
+  });
+  await bot.ask("fill it in");
+  const click = { action: "click", x: 10, y: 10, effect: "none" };
+  const type = { action: "type", text: "a", effect: "none" };
+  const call = (id, steps) => ({
+    ...tool,
+    id,
+    params: { ...tool.params, arguments: { steps } },
+  });
+  await bot.receive(call(1, [click, type]));
+  const ran = events.length;
+  for (const id of [2, 3]) {
+    await bot.receive(call(id, [type, click]));
+    const { result } = bot.server.messages.at(-1);
+    assert.equal(result.success, false);
+    assert.match(result.contentItems[0].text, /Nothing ran.+new picture/);
+  }
+  assert.equal(events.length, ran);
+  await bot.receive(call(4, [click]));
+  assert.equal(events.length, ran + 2);
+  for (const id of [5, 6]) await bot.receive(call(id, [type, click]));
+  await assert.rejects(bot.receive(call(7, [type, click])), /new picture/);
+  assert.equal(events.length, ran + 2);
 });
 test("ChatGPT can correct an oversized batch once before any actions run", async () => {
   const { bot, events } = client();

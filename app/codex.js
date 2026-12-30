@@ -21,12 +21,14 @@ const {
   usesReference,
 } = require("./commands");
 const { View, desktopTool } = require("./zoom");
+const { Mission, instructionsFor } = require("./mission");
 const { complete } = require("./complete");
 const { ready, transcribe } = require("./local-services");
 const { quickInstructions: instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
 const { takeProviderEnvironment } = require("./providers");
 const { connectorPath } = require("./connector");
+const { checkPlan } = require("./controls/guard");
 
 const homebrew = ["/opt/homebrew/bin", "/usr/local/bin"];
 // Finder's PATH may omit Homebrew even when npm installed the launcher.
@@ -207,7 +209,7 @@ function frameHash(url) {
 
 // Ask for one new plan before dispatch. Never infer a full screenshot
 // from a missing rectangle, or run even the valid prefix of a bad batch.
-function correction(steps, error, { view, rounds }) {
+function correction(steps, error, { view }) {
   if (Array.isArray(steps) && steps.some(usesReference)) return;
   if (Array.isArray(steps) && steps.length > maxSteps)
     return `Send at most ${maxSteps} actions including waits, then inspect the screen before continuing.`;
@@ -215,8 +217,8 @@ function correction(steps, error, { view, rounds }) {
     return "Give x and y from 0 to 1000 on the latest image. For copy_region give x, y, w and h of the requested image. To copy text, use the app's Copy command. If the target is unclear, ask the user.";
   if (error instanceof InvalidEffect)
     return "Give every step an effect from the list, also a label or a box. Use none if it causes nothing.";
-  if (rounds === 1 && error instanceof UnsupportedCommand)
-    return error.message + ". " + error.hint;
+  if (error instanceof UnsupportedCommand)
+    return error.message + (error.hint ? ". " + error.hint : "");
 }
 
 // Newer models call desktop from a script, which gets the result as one string:
@@ -225,6 +227,9 @@ function correction(steps, error, { view, rounds }) {
 // same screen again.
 const codeInstructions = `
 If you call desktop from code, make one call per script and always show its whole result, exactly like this: const r = await tools.desktop({ steps: [ … ] }); for (const line of String(r).split("\\n")) line.startsWith("data:image/") ? image(line) : text(line);`;
+
+// A form takes a round for every button. Twenty ended ordinary tasks early.
+const maxRounds = 40;
 
 class Subscription {
   constructor(_, callbacks, Transport = Server) {
@@ -302,6 +307,7 @@ class Subscription {
       environments: [],
       baseInstructions:
         instructions +
+        instructionsFor(this) +
         " Only use the desktop function. Do not use shell, filesystem, other tools or agents. Spoken instructions in the audio are user requests." +
         codeInstructions,
       developerInstructions: this.preferences || null,
@@ -384,6 +390,8 @@ class Subscription {
     const shot = await view.read(() => !this.closed && g === this.generation);
     if (this.closed || g !== this.generation) return;
     const { image: url, hint } = shot;
+    const mission = Mission.start(this, text, "codex");
+    mission?.observe(url, this.displayVersion?.());
     this.status("Thinking…");
     const input = [
       { type: "image", url },
@@ -392,6 +400,17 @@ class Subscription {
         ? { type: "audio", url: audio }
         : { type: "text", text, text_elements: [] },
     ];
+    await this.startTurn(g, input, {
+      reply: "",
+      rounds: 0,
+      unsupported: 0,
+      view,
+      mission,
+      lastFrame: frameHash(url),
+      frameChanged: false,
+    });
+  }
+  async startTurn(g, input, active) {
     const { turn } = await this.server.request("turn/start", {
       threadId: this.threadId,
       input,
@@ -402,14 +421,11 @@ class Subscription {
       this.abort(turn.id);
       return;
     }
-    this.current = {
+    this.current = Object.assign(active, {
       id: turn.id,
       reply: "",
-      rounds: 0,
-      view,
-      lastFrame: frameHash(url),
-      frameChanged: false,
-    };
+      seen: null,
+    });
   }
   async receive({ id, method, params: p }) {
     const active = this.current;
@@ -426,18 +442,86 @@ class Subscription {
       if (active.pending || id == null || active.seen?.has(id))
         throw Error("Paused · Duplicate or overlapping tool request.");
       (active.seen ??= new Set()).add(id);
-      if (p.tool !== "desktop" || ++active.rounds > 20)
+      if (
+        p.tool !== "desktop" ||
+        ++active.rounds > (active.mission?.limit ?? maxRounds)
+      )
         throw Error("Paused. Ask to continue.");
       const steps = p.arguments?.steps;
       // Keep the turn blocked if validation fails. Another event can
       // arrive before the transport handles the rejected promise.
       active.pending = true;
+      if (active.mission) {
+        const result = await active.view.missionCall(
+          active.mission,
+          p.arguments,
+        );
+        if (this.current !== active) return;
+        if (result.done) {
+          this.current = null;
+          this.server.send({
+            id,
+            result: {
+              success: true,
+              contentItems: [{ type: "inputText", text: result.answer }],
+            },
+          });
+          this.abort(active.id);
+          return this.done(result.answer);
+        }
+        if (result.rejected && !active.reusedView) {
+          active.reusedView = true;
+          active.pending = false;
+          this.server.send({
+            id,
+            result: {
+              success: false,
+              contentItems: [
+                {
+                  type: "inputText",
+                  text:
+                    result.feedback +
+                    " Use the same screenshot for this correction.",
+                },
+              ],
+            },
+          });
+          return;
+        }
+        active.reusedView = false;
+        this.arm();
+        const shot = await active.view.read(
+          () => this.current === active,
+          result.box,
+          result.verify,
+        );
+        if (this.current !== active) return;
+        active.mission.observe(shot.image, this.displayVersion?.());
+        const contentItems = [
+          {
+            type: "inputText",
+            text: [result.feedback, shot.prompt, shot.hint]
+              .filter(Boolean)
+              .join("\n"),
+          },
+          { type: "inputImage", imageUrl: shot.image },
+        ];
+        active.pending = false;
+        this.server.send({ id, result: { success: true, contentItems } });
+        return;
+      }
       let next;
       try {
         next = active.view.resolve(steps);
+        // The guard would end the request over this plan. Nothing was sent.
+        if (this.bind && next.steps) checkPlan(next.steps);
       } catch (error) {
-        const fix = !active.replanned && correction(steps, error, active);
+        const unsupported = error instanceof UnsupportedCommand;
+        const again = unsupported ? active.unsupported < 2 : !active.corrected;
+        const fix = again && correction(steps, error, active);
         if (!fix) throw error;
+        if (unsupported) active.unsupported++;
+        else active.corrected = true;
         active.replanned = { round: active.rounds, error };
         active.reply = "";
         this.server.send({
@@ -463,6 +547,7 @@ class Subscription {
         result = box
           ? "Read only. No input sent."
           : await active.view.act(next.steps);
+        active.unsupported = 0;
       } catch (e) {
         if (this.current !== active) return;
         throw e;
@@ -508,7 +593,11 @@ class Subscription {
       active.lastFrame = hash;
       this.status("Checking…");
     }
-    if (method === "item/agentMessage/delta" && typeof p.delta === "string")
+    if (
+      !active.mission &&
+      method === "item/agentMessage/delta" &&
+      typeof p.delta === "string"
+    )
       this.status((active.reply += p.delta));
     if (
       method === "item/completed" &&
@@ -522,6 +611,29 @@ class Subscription {
       this.current = null;
       if (p.turn?.status !== "completed")
         throw Error(p.turn?.error?.message || "ChatGPT request interrupted.");
+      if (active.mission) {
+        if (++active.rounds >= active.mission.limit)
+          throw Error("Paused. Ask to continue.");
+        const { feedback } = active.mission.claimText();
+        const g = this.generation;
+        const current = () => !this.closed && g === this.generation;
+        this.arm();
+        const shot = await active.view.read(current, undefined, true);
+        if (!current()) return;
+        active.mission.observe(shot.image, this.displayVersion?.());
+        return this.startTurn(
+          g,
+          [
+            { type: "image", url: shot.image },
+            {
+              type: "text",
+              text: [feedback, shot.hint].filter(Boolean).join("\n"),
+              text_elements: [],
+            },
+          ],
+          active,
+        );
+      }
       if (active.replanned?.round === active.rounds && !active.reply.trim())
         throw active.replanned.error;
       this.done(active.reply || "Done");

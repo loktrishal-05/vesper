@@ -3,6 +3,7 @@ const { googleLocationError } = require("./trouble");
 const { wholeMessage } = require("./chat-stream");
 const {
   normalizeBaseUrl,
+  checkAnthropicKey,
   chatCompletionsPath,
   isLoopback,
   isPrivateHost,
@@ -60,6 +61,7 @@ async function googleRejection(body, signal) {
   }
 }
 async function checkKey(id, model, key, request = fetch) {
+  checkAnthropicKey(null, key);
   const service = serviceName(id);
   const values = { service };
   // TrustedRouter lists its models to anyone, so only a real request can tell.
@@ -224,6 +226,7 @@ function localServer(root) {
 // a typed name is tested by itself.
 async function inspectServer(address, key, request = fetch, name = "") {
   const root = normalizeBaseUrl(address);
+  checkAnthropicKey(root, key);
   const open = root.startsWith("http:") && !isLoopback(new URL(root).hostname);
   if (name) {
     if (typeof name !== "string" || !modelId.test(name.trim()))

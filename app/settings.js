@@ -32,7 +32,7 @@ const languageName = (id) => {
 const askNames = {
   matters: "Moving, sending, buying, deleting",
   all: "Every click and keystroke",
-  never: "Never asks",
+  never: "Never",
 };
 function accessRows() {
   const { input, screen, mic } = prefs.permissions;
@@ -101,7 +101,7 @@ function aiLine() {
 }
 function aiStatus() {
   const id = prefs.provider;
-  if (id === "chatgpt") return tr("Signed in");
+  if (["chatgpt", "antigravity"].includes(id)) return tr("Signed in");
   if (["here", "ollama", "studio", "minicpm"].includes(id))
     return tr("On {computer}", { computer: here() });
   const saved = prefs.credentials[id];
@@ -239,8 +239,11 @@ const pages = {
   ai() {
     const service = serviceFor(prefs.provider);
     const chat = prefs.provider === "chatgpt";
-    const list = chat
-      ? chatModels.map((m) => ({ ...m, connection: "chatgpt" }))
+    const plan = { chatgpt: chatModels, antigravity: antigravityModels }[
+      prefs.provider
+    ];
+    const list = plan
+      ? plan.map((m) => ({ ...m, connection: prefs.provider }))
       : (service?.models || []).filter((m) => !m.live || m.id === prefs.model);
     const current = prefs.provider + " " + prefs.model;
     const key = (m) => m.connection + " " + m.id;
@@ -378,8 +381,27 @@ const pages = {
           }
         }),
       );
+    const antigravity =
+      prefs.provider !== "antigravity" &&
+      opens(
+        "Antigravity",
+        tr("Uses the plan you already have"),
+        quietly(async () => {
+          antigravity.disabled = true;
+          try {
+            if (
+              (await connect("antigravity", prefs.models.antigravity)) &&
+              page === "switch"
+            )
+              go("ai");
+          } finally {
+            antigravity.disabled = false;
+          }
+        }),
+      );
     return [
       opens("ChatGPT", tr("Uses the plan you already have"), setup("chatgpt")),
+      antigravity,
       opens(
         tr("On {computer}", { computer: here() }),
         tr("Private and free. One 1.9 GB download."),
@@ -424,6 +446,12 @@ const pages = {
           prefs.autoListen,
           attempt((on) => set("autoListen", on)),
         ),
+      toggles(
+        tr("Read answers aloud"),
+        tr("With a voice on {computer}", { computer: here() }),
+        prefs.speak,
+        attempt((on) => set("speak", on)),
+      ),
       hearing(),
     ];
   },
@@ -497,7 +525,9 @@ const pages = {
           {
             value: "never",
             title: tr("Never"),
-            detail: tr("Opensky acts without checking with you."),
+            detail: tr(
+              "Skips model approvals. Numbered clicks, browser actions and workflow steps can still ask.",
+            ),
           },
         ],
         prefs.reviewMode,
@@ -569,6 +599,20 @@ const pages = {
         tr("Instructions"),
         tr("How Opensky should work with you"),
       ),
+      prefs.provider !== "minicpm" &&
+        row(
+          tr("Task mode"),
+          tr("More checks. May cost more."),
+          segments(
+            tr("Task mode"),
+            [
+              ["quick", tr("Quick")],
+              ["mission", tr("Mission")],
+            ],
+            prefs.agentMode,
+            attempt((mode) => set("agentMode", mode)),
+          ),
+        ),
       prefs.screens?.length > 0 &&
         h(".lab", null, tr("Screen to share until you quit")),
       prefs.screens?.length > 0 &&

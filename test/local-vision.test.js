@@ -39,6 +39,35 @@ function setup(overrides = {}, request) {
   return { client, errors, done };
 }
 
+test("LocalVision Mission answers only after a read-only verification round", async () => {
+  const requests = [];
+  const { client, errors, done } = setup(
+    {
+      agentMode: "mission",
+      act: assert.fail,
+    },
+    async (url, init) => {
+      if (url.endsWith("/v1/models")) return studioInfo();
+      requests.push(JSON.parse(init.body));
+      const content = JSON.stringify({
+        steps: [],
+        mission: {
+          status: "done",
+          doneWhen: ["The report is visible"],
+          evidence: "The report title is visible",
+          reply: "The report is visible.",
+        },
+      });
+      return ok({ choices: [{ message: { content } }] });
+    },
+  );
+  await client.ask("Check the report");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(done, ["The report is visible."]);
+  assert.equal(requests.length, 2);
+  assert.match(JSON.stringify(requests[1].messages.at(-1)), /not accepted yet/);
+});
+
 test("LocalVision surfaces clean errors for JSON null and non-JSON 200 responses", async () => {
   for (const [label, response, expected] of [
     ["null json", ok(null), /Missing local model response/],
