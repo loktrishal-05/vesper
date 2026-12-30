@@ -1,4 +1,4 @@
-// The voice shape: a mountain ridge that rises with the real microphone level.
+// The segmented voice meter rises with the microphone level.
 const hash = (n) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
@@ -33,28 +33,17 @@ function drawWave(canvas, level, time) {
   const style = getComputedStyle(canvas);
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.clearRect(0, 0, width, height);
-  const base = height - 1.5;
-  for (const [name, alpha, pace, stretch] of [
-    ["--color-ice", 0.35, 1.7, 1.12],
-    ["--color-text", 0.95, 1, 0.85],
-  ]) {
-    context.beginPath();
-    context.moveTo(0, base);
-    for (let x = 0; x <= width; x += 2) {
-      const edge = Math.sin((Math.PI * x) / width);
-      const peak = ridge((x / width) * 4.5 + time / (900 * pace), 5 + pace * 9);
-      context.lineTo(
-        x,
-        base - edge * (2 + peak * (4 + level * 19) * (height / 26)) * stretch,
-      );
-    }
-    context.lineTo(width, base);
-    context.closePath();
-    context.globalAlpha = alpha;
-    context.fillStyle = style.getPropertyValue(name);
-    context.fill();
+  const spacing = 5;
+  const count = Math.floor(width / spacing);
+  const left = (width - count * spacing) / 2;
+  context.fillStyle = style.getPropertyValue("--color-ice");
+  for (let index = 0; index < count; index++) {
+    const position = (index + 0.5) / count;
+    const signal = ridge(position * 4.5 + time / 800, 17);
+    const size =
+      2 + (height - 4) * Math.sin(Math.PI * position) * signal * level;
+    context.fillRect(left + index * spacing, (height - size) / 2, 2, size);
   }
-  context.globalAlpha = 1;
 }
 // Draws only while the canvas is on screen. Levels arrive with the audio.
 class Wave {
@@ -91,7 +80,7 @@ function measureAudio(bytes) {
   let power = 0;
   for (let i = 0; i < count; i++) power += view.getInt16(2 * i, true) ** 2;
   const mean = count ? power / count : 0;
-  // Speech sits between about -50 and -15 dB. Map that range to the ridge.
+  // Speech sits between about -50 and -15 dB. Map that range to the meter.
   const db = 10 * Math.log10(mean / 2 ** 30 + 1e-9);
   return { mean, level: Math.max(0, Math.min(1, (db + 52) / 36)) };
 }

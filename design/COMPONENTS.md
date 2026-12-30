@@ -7,8 +7,8 @@ Every component needs a hover, pressed, focused and disabled state, and works wi
 | In the bar | In setup | Shared | On the screen |
 | --- | --- | --- | --- |
 | [Bar](#bar) | [Setup window](#setup-window) | [Button](#button) | [Marks](#marks) |
-| [Sheet](#sheet) | [Sky](#sky) | [Text link](#text-link) | [Cursor](#cursor) |
-| [Voice shape](#voice-shape) | [Altimeter](#altimeter) | [Status circle](#status-circle) | [Highlight ring](#highlight-ring) |
+| [Sheet](#sheet) | [Setup plate](#setup-plate) | [Text link](#text-link) | [Cursor](#cursor) |
+| [Voice shape](#voice-shape) | [Progress scale](#progress-scale) | [Status circle](#status-circle) | [Highlight ring](#highlight-ring) |
 | [Approval](#approval) | [AI choice](#ai-choice) | [Row](#row) | |
 | [Notice](#notice) | [Microphone button](#microphone-button) | [Switch](#switch) | |
 | [Reply](#reply) | [Card](#card) | [Segmented control](#segmented-control) | |
@@ -73,9 +73,9 @@ Opens in `move`. Escape closes it. Only one is ever open. If it would leave the 
 
 `canvas[data-wave]` · see `bar-listening`
 
-A mountain ridge that rises with the voice. It proves the microphone works, so it must follow the real level. Never play a canned animation.
+A segmented meter that rises with the voice. It follows the real input level.
 
-104 by 26 when listening, 56 wide while waiting for an answer. Three layers in white and `ice`. Quiet still shows a low ridge, so it’s never mistaken for broken. Reduce Motion: the ridge changes height in place. It’s decorative to a screen reader, which hears “Listening”.
+104 by 26 when listening, 56 wide while waiting for an answer. The brass segments are centered vertically and remain visible at rest. Reduce Motion fixes their pattern while still letting the height follow the input level. It’s decorative to a screen reader, which hears “Listening”.
 
 ## Approval
 
@@ -150,19 +150,19 @@ One thing to read, one thing to do. Content arrives in `arrive`, heading first. 
 
 **In the app.** `app/setup.html`, `app/setup.js` and `app/setup.css` draw it. `app/setup-window.js` owns the windows and listens only to them.
 
-## Sky
+## Setup plate
 
-`#scene` · see `welcome`, `ready`
+`#sky` · see `welcome`, `ready`
 
-Drawn in code, with no image files. Four rows of peaks, stars, mist and clouds, all from one height between 0 and 1. At 0 it’s night at the foot of the mountains. At 1 it’s daylight above the clouds. Each setup step has a height, and the view climbs to it in `climb`.
+The graphite background uses shared surface tokens. A low-opacity Brassline mark sits in the upper-right corner. Ready switches the surface to porcelain.
 
-A gradient behind the words keeps contrast at 4.5:1 or better at every height. Draw at 30 frames a second while moving and stop drawing when still or hidden. Reduce Motion: jump to the height. If drawing fails, a plain gradient takes its place.
+The plate is static and decorative. The heading, guidance and focus order carry the interaction.
 
-## Altimeter
+## Progress scale
 
 `#rail` · see `mic`
 
-Shows progress without “Step 3 of 7”. Ticks down the left edge, one tall tick per step, and a needle that climbs with the sky. Passed ticks are solid white. Decorative: a screen reader hears “Step 3 of 7” from the heading’s description.
+Ticks down the left edge, one tall tick per step, with a brass needle indicating the current step. Decorative: a screen reader hears “Step 3 of 7” from the heading’s description.
 
 ## AI choice
 
@@ -180,7 +180,7 @@ One large card with the recommendation, 1.12 times as wide as the three beside i
 
 `.card` · see `access`, `local`
 
-Holds rows in setup. Corner `sheet`, 24 padding at the sides, translucent night blue over the sky. Never put a card in a card.
+Holds rows in setup. Corner `sheet`, 24 padding at the sides, graphite surface over the setup plate. Never put a card in a card.
 
 ## Key or address field
 

@@ -170,7 +170,7 @@ async function modelTask(guard, run, mission) {
   }
 }
 
-async function reportTask(contents, directory, folder) {
+async function reportTask(contents, directory, folder, capture) {
   const evaluate = (code) => contents.executeJavaScript(code);
   const command = "run workflow daily report";
   const preview = "2 entries · Total 42";
@@ -186,6 +186,9 @@ async function reportTask(contents, directory, folder) {
 
   async function exercise(scenario, failure) {
     await evaluate("globalThis.editor = (" + editor.toString() + ")(); void 0");
+    const record = !failure && scenario.endsWith("replay") ? capture : null;
+    await record?.("ready", contents);
+    let captured = 0;
     const { guard, run, reviews } = desktop({
       snapshot: () => evaluate("editor.snapshot()"),
       async frame() {
@@ -203,6 +206,7 @@ async function reportTask(contents, directory, folder) {
             clickCount: 1,
           });
         }
+        if (record) await record(actions[captured++], contents);
       },
       async review(id, guard) {
         if (id === "save") {

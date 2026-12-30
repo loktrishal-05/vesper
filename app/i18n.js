@@ -2849,16 +2849,17 @@ function translate(locale, text, values = {}) {
   const messages = translations[locale];
   const message =
     messages && Object.hasOwn(messages, text) ? messages[text] : text;
-  return message.replace(/\{([a-z]+)\}/g, (token, key) =>
-    Object.hasOwn(values, key) ? String(values[key]) : token,
-  );
+  return message
+    .replaceAll("Opensky", "Brassline")
+    .replace(/\{([a-z]+)\}/g, (token, key) =>
+      Object.hasOwn(values, key) ? String(values[key]) : token,
+    );
 }
 
 // Runs once on the shipped HTML, before provider data or model replies arrive.
 // Text nodes are replaced without touching HTML, controls, or command values.
 function translateDocument(doc, locale) {
   doc.documentElement.lang = locale;
-  if (!Object.hasOwn(translations, locale)) return;
   const nodes = doc.createTreeWalker(doc.body, 4);
   for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
     if (node.parentElement?.closest("script, style")) continue;

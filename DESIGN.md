@@ -1,4 +1,4 @@
-# Opensky design
+# Brassline design
 
 This is how Opensky looks, reads and behaves, and why. Follow it for anything a person can see or hear. It’s written for people and coding agents alike, and `npm run check` enforces the parts a test can check.
 
@@ -17,18 +17,18 @@ This is how Opensky looks, reads and behaves, and why. Follow it for anything a 
 
 Opensky is for people who don’t want to learn another app. They say what they want, see it happen and stay in charge.
 
-The look comes from the name. Setup is a climb: it starts at night among dark peaks and ends above the clouds in daylight. After that Opensky gets out of the way and becomes one small bar in the color of the night sky. The peaks stay as the shape of your voice while it listens.
+Brassline borrows from a recording console: graphite plates, fine copper edges, ivory lettering and a segmented voice meter. Setup keeps a fixed progress scale at the left. The last step changes to a porcelain panel so the handoff from setup to daily use is unmistakable.
 
 ## Rules
 
 Cite these by number in reviews.
 
-1. **One main button per screen.** It’s white, sits at the bottom right and says what happens next: “Turn on microphone”, not “OK”.
+1. **One main button per screen.** It’s brass on graphite or copper on porcelain, sits at the bottom right and says what happens next.
 2. **Never a dead end.** Every refusal, wrong click, lost connection and expired key has a screen that says what happened and offers the next step. Setup can always be finished.
 3. **Opensky picks, people can change it.** Show one recommendation, with “Suggested” on it. Keep the rest one level down. Nobody should have to know what a model is.
 4. **Ask only when a mistake would cost something.** Opening, finding, reading and filling in never ask. The question names the action, and the line under it shows exactly what will be sent, moved or paid. Silence means no.
 5. **Anything you can click, you can say,** except approving a payment or a deletion. Anything you can say, you can type. Any visible button can be reached with the keyboard.
-6. **Stop is always one step away** while Opensky is listening, working, recording or waiting. It’s a white circle in the same place every time.
+6. **Stop is always one step away** while Brassline is listening, working, recording or waiting. It’s a brass circle in the same place every time.
 7. **Say where things go.** When a voice, screen, key or message leaves the computer, name who receives it on the same screen.
 8. **Whole rows are buttons.** If a row has a switch or a “Turn on”, clicking anywhere on it works, including the circle.
 9. **Small until needed.** The bar is 240 by 42. It grows only to show something, and shrinks back.
@@ -54,7 +54,7 @@ Write as if you’re helping a friend who is good at their job and has no intere
 - Use the names people see: “this Mac”, “this PC”, “this computer” on Linux. “Menu bar” and “Dock” on a Mac, “tray” and “taskbar” on Windows.
 - Buttons are verbs. The quiet choice says what will happen too: “Type instead”, “Don’t send”, “Not now”.
 - Sentence case everywhere. Curly quotes. No exclamation marks, no emoji, no “please” and no “oops”.
-- Say “Opensky”, not “we” or “I”. Only a reply from the AI says “I”.
+- Say “Brassline”, not “we” or “I”. Only a reply from the AI says “I”.
 - Examples come from ordinary life: a budget, a folder of screenshots, a message to Sam. Someone should understand the example in one second.
 - Every string goes through `tr()` and needs a translation in [app/i18n.js](app/i18n.js). Leave room for text 40% longer. Names and typed text use `dir="auto"`.
 
@@ -62,7 +62,7 @@ Write as if you’re helping a friend who is good at their job and has no intere
 
 ### Color
 
-Opensky’s own surfaces are always night blue with white text, in light mode and dark mode, so they’re easy to tell apart from the window underneath. The colors below are names in [tokens.json](design/tokens.json).
+Brassline uses warm graphite with ivory text in both system modes. The final setup screen uses dark ink on porcelain. Brass accents show the primary control, while red stays reserved for recording and destructive actions. The colors below are names in [tokens.json](design/tokens.json).
 
 | Use | Token |
 | --- | --- |
@@ -70,7 +70,7 @@ Opensky’s own surfaces are always night blue with white text, in light mode an
 | Bar, sheets and menus | `surface-top` to `surface-bottom`, top to bottom |
 | Fields set into a surface | `well` |
 | Quiet buttons and their hover | `fill`, `fill-hover` |
-| The main button | `primary` with `on-light` text |
+| The main button | `primary` with `on-light` text; `accent` on porcelain |
 | Switches that are on, a selected menu item, marks on the screen | `accent` |
 | Listening, and the field you’re typing in | `ice` |
 | It worked | `ok` with a tick |
@@ -112,11 +112,11 @@ Opensky’s surfaces have a 1 px light edge and one soft shadow below. Nothing i
 | `quick` | 200 ms | Hover, press, a menu opening |
 | `move` | 400 ms | The bar changing width, a switch |
 | `arrive` | 700 ms | A setup screen arriving, 70 ms between parts |
-| `climb` | 1400 ms | The altimeter and the sky between steps |
+| `climb` | 1400 ms | The progress needle between setup steps |
 
-Everything uses `ease-out`: it starts fast and settles. Nothing bounces, spins for decoration or delays a click. Motion always explains something: where the bar went, how far you’ve climbed, what Opensky pressed.
+Everything uses `ease-out`: it starts fast and settles. Nothing bounces, spins for decoration or delays a click. Motion explains where the bar went, how far setup has progressed or what Brassline pressed.
 
-With Reduce Motion on, things appear in place, the sky doesn’t move, and the voice shape shows level without travelling.
+With Reduce Motion on, things appear in place, and the voice meter shows level without travelling.
 
 ### Icons
 
@@ -126,7 +126,7 @@ Draw icons on a 24 px grid with a 1.8 px rounded line and no fill. Always pair a
 
 A screen isn’t finished until all of this is true.
 
-- Every control has a role, a name and a visible focus outline (2 px white, 3 px away).
+- Every control has a role, a name and a visible focus outline (2 px brass, 3 px away).
 - Tab follows reading order. Return presses the main button, except in an approval, where focus starts on the way out. Escape closes the top layer, and during a task it stops Opensky.
 - Changes of state are announced politely: “Listening”, “Working”, “Done”, the question, the reply. Progress isn’t announced more than once every few seconds.
 - Click targets are at least 30 px high in the bar and 38 px in setup.

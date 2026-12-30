@@ -7,14 +7,29 @@
   width: 720px;
 }
 #sky {
-  background: linear-gradient(
-    var(--color-surface-top),
-    var(--color-surface-bottom)
-  );
+  background: var(--surface);
   height: 100%;
   inset: 0;
   position: absolute;
   width: 100%;
+}
+#sky::after {
+  background: url("../assets/icon.svg") center / contain no-repeat;
+  content: "";
+  inset: 32px 44px auto auto;
+  height: 180px;
+  opacity: 0.14;
+  position: absolute;
+  width: 180px;
+}
+.bright #sky {
+  background: var(--color-daylight);
+}
+.bright :focus-visible {
+  outline-color: var(--color-accent);
+}
+.bright #close {
+  color: var(--color-on-light);
 }
 #scrim {
   background: linear-gradient(
@@ -74,7 +89,7 @@
   background: var(--color-fill-hover);
 }
 
-/* Altimeter */
+/* Setup progress scale */
 #rail {
   height: 368px;
   left: 20px;

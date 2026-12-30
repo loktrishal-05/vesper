@@ -109,7 +109,7 @@ async function run(target, mode) {
   function windowOwner() {
     const windows = spawnSync(
       "xdotool",
-      ["search", "--onlyvisible", "--name", "^Opensky$"],
+      ["search", "--onlyvisible", "--name", "^Brassline$"],
       opts,
     );
     if (windows.status === 1) return;

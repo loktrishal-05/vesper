@@ -5,7 +5,9 @@ param(
   [Parameter(Mandatory)][string]$Sha256
 )
 $ErrorActionPreference = 'Stop'
-if (!$IsWindows) { throw 'This command is for Windows.' }
+if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
+  throw 'This command is for Windows.'
+}
 if ($Sha256 -notmatch '^[0-9a-fA-F]{64}$') { throw 'Supply the 64-character SHA-256.' }
 $file = Get-Item -LiteralPath $Installer -Force
 if ($file.PSIsContainer -or $file.Extension -ne '.exe') {

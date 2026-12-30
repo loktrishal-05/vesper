@@ -1,4 +1,4 @@
-// The view and the voice shape follow app/sky.js and app/wave.js, at any width.
+// The upstream website retains its original sky scene and voice animation.
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const $ = (query, from = document) => from.querySelector(query);
 const $$ = (query, from = document) => [...from.querySelectorAll(query)];

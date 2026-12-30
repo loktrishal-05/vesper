@@ -945,13 +945,13 @@ app
       // process promise too. A second check can then finish normally.
       updates.latest = async () => null;
       const first = updates.check();
-      await notice("Opensky is up to date");
+      await notice("Brassline is up to date");
       await run("openSettings()");
       await until(() => !updates.checking, "closing the update notice");
       await first;
       await run("closeSettings()");
       const second = updates.check();
-      await notice("Opensky is up to date");
+      await notice("Brassline is up to date");
       await run('$("sheet").querySelector(".pri").click()');
       await until(() => !updates.checking, "answering the update notice");
       await second;
@@ -1759,7 +1759,7 @@ app
         await until(() => displayAnswers.length === 3, "a refusal");
         assert.equal(displayAnswers[2], null);
         await check(
-          'window.shareError === "Opensky couldn’t see the screen." && !opening',
+          'window.shareError === "Brassline couldn’t see the screen." && !opening',
         );
       } finally {
         screen.getAllDisplays = all;
@@ -1850,7 +1850,7 @@ app
     }
     // The bar and its settings follow the language of the computer.
     for (const [locale, ask, language] of [
-      ["ko-KR", "Opensky에 요청하세요…", "ko"],
+      ["ko-KR", "Brassline에 요청하세요…", "ko"],
       ["zh-Hans", translate("zh-Hans", "Ask Opensky…"), "zh-Hans"],
       ["zh-Hant", translate("zh-Hant", "Ask Opensky…"), "zh-Hant"],
     ]) {

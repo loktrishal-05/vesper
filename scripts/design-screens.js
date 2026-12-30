@@ -16,7 +16,9 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-design-"));
 
 app.setPath("userData", profile);
-app.commandLine.appendSwitch("force-device-scale-factor", "2");
+// Avoid the native window height clamp on Windows at fractional DPI. The
+// prototype still scales its stage to fit the CSS viewport.
+app.commandLine.appendSwitch("force-device-scale-factor", "1");
 app.commandLine.appendSwitch("force-color-profile", "srgb");
 app.on("window-all-closed", () => {});
 
@@ -25,6 +27,7 @@ async function photograph() {
     width: 840,
     height: 900,
     useContentSize: true,
+    enableLargerThanScreen: true,
     show: false,
     webPreferences: { offscreen: true, sandbox: true },
   });
@@ -49,8 +52,17 @@ async function photograph() {
       errors.push(`${screen.id}: ${error.message}`);
       continue;
     }
-    // The sky eases to its new height, so give it time to arrive.
-    await wait(1700);
+    // Show the settled UI without waiting for every entrance to play.
+    await run(`(async () => {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      for (const animation of document.getAnimations()) {
+        if (Number.isFinite(animation.effect.getComputedTiming().endTime))
+          animation.finish();
+      }
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    })()`);
+    // Give the offscreen compositor time to deliver the changed surface.
+    await wait(200);
     const box = await run(
       "(()=>{const r=document.querySelector('#stage').getBoundingClientRect();return{x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)}})()",
     );
@@ -117,6 +129,13 @@ app.whenReady().then(async () => {
     console.error(error);
     code = 1;
   }
-  fs.rmSync(profile, { recursive: true, force: true });
+  try {
+    fs.rmSync(profile, { recursive: true, force: true });
+  } catch (error) {
+    // Windows may hold the Chromium cache open until Electron exits.
+    console.warn(
+      `Could not remove temporary screenshot profile: ${error.code}`,
+    );
+  }
   app.exit(code);
 });

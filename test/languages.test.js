@@ -218,8 +218,8 @@ test("translated contents links point to sections in the same guide", () => {
   }
 });
 
-test("README animations and play previews link to their own players", () => {
-  for (const file of ["../../README.md", ...guides]) {
+test("upstream translation previews link to their original players", () => {
+  for (const file of guides) {
     const page = readFileSync(join(root, file), "utf8");
     assert.match(
       page,
@@ -244,7 +244,9 @@ test("translated READMEs keep installation, provider and support details current
       ),
     );
   const expected = downloads(
-    readFileSync(join(root, "../../README.md"), "utf8"),
+    // The translated guides document upstream, whose downloads are separate
+    // from the private Brassline README and its build instructions.
+    readFileSync(join(root, "es.md"), "utf8"),
   );
   assert.ok(expected.size > 0);
   const providers = {

@@ -102,9 +102,11 @@ app
     for (const page of ["main", "ai", "voice", "ask", "access", "more"])
       await shot("settings-" + page, "bar", `openSettings("${page}")`);
     await find("bar").webContents.executeJavaScript(
-      'closeSettings();sky.invoke("openSetup","welcome");0',
+      'closeSettings();sky.invoke("openSetup","welcome")',
     );
-    await wait(1200);
+    for (let attempt = 0; attempt < 50 && !find("setup"); attempt++)
+      await wait(100);
+    if (!find("setup")) throw Error("The setup window did not load.");
     for (const step of ["welcome", "ai", "key", "access", "shortcut", "ready"])
       await shot("setup-" + step, "setup", `go("${step}")`);
     app.exit();
