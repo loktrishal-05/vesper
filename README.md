@@ -209,7 +209,7 @@ See [local model servers](docs/local.md) for Ollama, LM Studio and local Whisper
 | Model choice     | Supported cloud connections, compatible APIs or local vision                          | Supported cloud connections, compatible APIs or local vision                 | Models and speeds available through eligible ChatGPT plans                    |
 | Voice and screen | Local Whisper with request-based screenshots, or supported live provider modes        | Local transcription and request-based screenshots, plus supported live modes | Live screen video and microphone audio in voice mode                          |
 | Review and stop  | Separate review for mandatory actions; Stop and target checks                         | Local approval and takeover checks                                           | User takeover, Stop and review for certain actions                            |
-| Why choose it    | Private fork with its own interface, evidence-checked Mission and configurable models | Public releases, community support and upstream platform documentation       | Turnkey ChatGPT experience with continuous vision and voice on eligible plans |
+| Why choose it    | Fork with its own interface, evidence-checked Mission and configurable models        | Public releases, community support and upstream platform documentation       | Turnkey ChatGPT experience with continuous vision and voice on eligible plans |
 
 Sources: [upstream Opensky](https://github.com/saadkamal/opensky), [OpenAI’s Skydive announcement](https://openai.com/index/meet-skydive/), and [Skydive access and controls](https://learn.chatgpt.com/docs/features/skydive). The demo is a workflow illustration; there are no matched speed or accuracy results across the three products.
 
