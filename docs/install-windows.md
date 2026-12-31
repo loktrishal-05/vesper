@@ -1,17 +1,17 @@
 # Install Vesper on Windows
 
-This guide is for the **private `loktrishal-05/vesper` fork**. It is not a signed release and it does not auto-update. An installed copy can only be recommended after its installer has been built, reviewed, and its hash checked. Today the upstream `.exe` is not that installer.
+This guide is for the **`loktrishal-05/vesper` fork**. It is not a signed release and it does not auto-update. An installed copy can only be recommended after its installer has been built, reviewed, and its hash checked. Today the upstream `.exe` is not that installer.
 
 Vesper is the product name in the app and the Windows Start menu shortcut. Installer filenames, the executable path and the saved profile still use legacy Opensky identifiers.
 
 ## Before you begin
 
 - Use a Windows x64 computer with an interactive desktop.
-- Sign in to GitHub as the owner of this private repository. Never post a GitHub token, provider key, screen recording, or a filled-in preferences file in an issue or a shared screenshot.
+- Never post a GitHub token, provider key, screen recording, or a filled-in preferences file in an issue or a shared screenshot.
 - Use a disposable checkout when trying source, and review the native helpers and the build before you have them act on your desktop.
 - Vesper uses the original Opensky package identifiers and preference directory. Installing it at the default location can replace an existing Opensky installation and reuse its settings. Use an isolated Windows profile or test machine if you need independent copies.
 
-## Option A: an installer from a private release
+## Option A: an installer from a release
 
 1. Only if that release exists, download the **Windows x64 Setup `.exe`** and the SHA-256 published with that exact build. Do not use a similarly named file from the upstream project.
 2. Open PowerShell in the repository checkout, get the installer's hash with `Get-FileHash -Path .\Opensky-0.9.11-win-x64-Setup.exe -Algorithm SHA256`, and compare it with the published SHA-256. Use its path and that value:
@@ -29,7 +29,7 @@ Vesper is the product name in the app and the Windows Start menu shortcut. Insta
 Vesper packages a speech server, a local model server and a Windows control helper. Building them requires a C++ toolchain. These steps are **not yet verified for this build**.
 
 1. Install **Node.js 24 (x64)**, **Git**, a normal **Visual Studio Build Tools** installation with the **Desktop development with C++** workload and CMake, and a Windows SDK. Keep the compiler in a temporary location if you're only packaging; do not add a Visual Studio instance to a normal desktop just to test this fork.
-2. Sign in to GitHub with an account that can access the private repository, then clone it to a disposable folder. Run the lockfile and installation checks from the checkout:
+2. Clone the public repository to a disposable folder. Run the lockfile and installation checks from the checkout:
 
    ```powershell
    git clone https://github.com/loktrishal-05/vesper.git
@@ -55,7 +55,7 @@ Vesper packages a speech server, a local model server and a Windows control help
    npm run install:windows -- -Installer .\dist\Opensky-0.9.11-win-x64-Setup.exe -Sha256 '<hash-from-Get-FileHash>'
    ```
 
-6. If you own the repository and want to distribute this exact unsigned fork build to another device, make a **private draft release** and upload the installer and checksum from `dist/` only after checking the installer. The owner's GitHub login is needed to download a private release. Do not publish provider keys, preferences, source logs or prebuilt upstream binaries in that release.
+6. If you own the repository and want to distribute this exact unsigned fork build to another device, make a **draft release** and upload the installer and checksum from `dist/` only after checking the installer. Do not publish provider keys, preferences, source logs or prebuilt upstream binaries in that release.
 
 ### Building prerequisites and cleanup
 
@@ -68,7 +68,7 @@ The installer can run **without Git, npm, CMake or Build Tools** on a supported 
 1. Open **Vesper** from the Start menu. In setup choose **Decide later** to test local commands first, or configure an AI in **Settings → Your AI**. The single-instance guard closes redundant launches and brings forward the existing instance.
 2. Check the shortcut shown under **Settings → Shortcut**. Hover over or Tab to the idle bar to reveal **Close** and Settings. Close hides the bar. **Stop** remains reachable during a task. **Quit Vesper** is in the tray/taskbar menu.
 3. In **Settings → Ask before**, set the desired protection. Even **Never** skips only ordinary model approvals; numbered selections, sensitive workflow and browser steps still ask. Setup/OS prompts for microphone and screen capture are separate.
-4. Run **one harmless end-to-end request** on a disposable window; read the reply and inspect the result. This live path is **not yet verified** for the current private package. If it fails, don't claim the task succeeded or broaden permissions as a workaround.
+4. Run **one harmless end-to-end request** on a disposable window; read the reply and inspect the result. This live path is **not yet verified** for the current package. If it fails, don't claim the task succeeded or broaden permissions as a workaround.
 5. Use the tray’s quit command to stop the old app before launching the installed shortcut. Because the build keeps the original package and profile identifiers, the installer may replace an existing copy at the same location.
 
 ## Connections and local helpers

@@ -1,5 +1,5 @@
 # Install one explicitly supplied Windows Opensky installer. The one-click NSIS
-# package installs per user. Compare the SHA-256 from the private repo first.
+# package installs per user. Compare the SHA-256 from the release first.
 param(
   [Parameter(Mandatory)][string]$Installer,
   [Parameter(Mandatory)][string]$Sha256
@@ -11,7 +11,7 @@ if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
 if ($Sha256 -notmatch '^[0-9a-fA-F]{64}$') { throw 'Supply the 64-character SHA-256.' }
 $file = Get-Item -LiteralPath $Installer -Force
 if ($file.PSIsContainer -or $file.Extension -ne '.exe') {
-  throw 'Supply the Setup executable downloaded from the private repository.'
+  throw 'Supply the Setup executable downloaded from the release.'
 }
 $actual = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
 if ($actual -ne $Sha256.ToUpperInvariant()) {

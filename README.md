@@ -27,11 +27,11 @@ The command bar and settings use blue-black surfaces and silver lettering, with 
 
 ## Download
 
-**Private repository. No tested installer is published.** Start from source or follow the [Windows packaging guide](docs/install-windows.md). The [private Releases page](https://github.com/loktrishal-05/vesper/releases) is the place to check for a future installer.
+**Public repository. No tested installer is published.** Start from source or follow the [Windows packaging guide](docs/install-windows.md). The [Releases page](https://github.com/loktrishal-05/vesper/releases) is the place to check for a future installer.
 
 ### Build from source
 
-Use Git and Node.js 24. Sign in to GitHub with an account that has access to the private repository. On Linux, configure the [desktop tools](docs/linux.md) first.
+Use Git and Node.js 24. On Linux, configure the [desktop tools](docs/linux.md) first.
 
 ```sh
 git clone https://github.com/loktrishal-05/vesper.git vesper
@@ -204,7 +204,7 @@ See [local model servers](docs/local.md) for Ollama, LM Studio and local Whisper
 
 |                  | Vesper                                                                                | Upstream Opensky                                                             | OpenAI Skydive                                                                |
 | ---------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Distribution     | Private MIT-licensed source fork; installer pending                                   | Public MIT-licensed project; upstream downloads for Mac, Windows and Linux   | Feature in the ChatGPT desktop app on supported Mac and Windows systems       |
+| Distribution     | Public MIT-licensed source fork; installer pending                                    | Public MIT-licensed project; upstream downloads for Mac, Windows and Linux   | Feature in the ChatGPT desktop app on supported Mac and Windows systems       |
 | Task style       | Voice or text, Quick and Mission modes, local workflow replay                         | Voice or text, desktop actions and local workflow replay                     | Real-time voice or text with mid-task steering and screen annotations         |
 | Model choice     | Supported cloud connections, compatible APIs or local vision                          | Supported cloud connections, compatible APIs or local vision                 | Models and speeds available through eligible ChatGPT plans                    |
 | Voice and screen | Local Whisper with request-based screenshots, or supported live provider modes        | Local transcription and request-based screenshots, plus supported live modes | Live screen video and microphone audio in voice mode                          |
@@ -217,7 +217,7 @@ Sources: [upstream Opensky](https://github.com/saadkamal/opensky), [OpenAI’s S
 
 | If you see this                             | Try this                                                                                         |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Git returns 404 for the clone               | Sign in with the GitHub account that can read `loktrishal-05/vesper`. The repository is private. |
+| Git returns 404 for the clone               | Check the clone URL and your network connection. The repository is public at `loktrishal-05/vesper`. |
 | The shortcut does nothing                   | Open Vesper from its tray or menu bar icon and check **Settings → Shortcut**.                    |
 | Local commands work, but screen tasks don’t | Check screen access and confirm the selected model accepts both images and native tools.         |
 | Mission pauses before acting                | Read the review or blocker. Bring the intended window to the foreground before restarting.       |
@@ -234,6 +234,6 @@ The smoke test uses an isolated profile and synthetic screen data. See [contribu
 
 ## Credits
 
-Vesper is a private fork of [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal and the Opensky contributors. The upstream project, its public releases and its [translated guides](docs/languages/README.md) remain available separately. This repository retains the original copyright notice and [MIT license](LICENSE).
+Vesper is a fork of [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal and the Opensky contributors. The upstream project, its public releases and its [translated guides](docs/languages/README.md) remain available separately. This repository retains the original copyright notice and [MIT license](LICENSE).
 
 The cinematic artwork was generated in Codex from the smoked-glass and silver reference direction. Interface screenshots, the navigation recording and the workflow walkthrough were captured from the running app and isolated sample windows.
