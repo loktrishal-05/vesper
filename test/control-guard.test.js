@@ -1141,3 +1141,21 @@ test("open aliases resolve to listed programs and still run without review", () 
     assert.equal(needsReview(step), false, text);
   }
 });
+
+test("a button press that times out still counts as sent", async () => {
+  for (const allow of [true, false]) {
+    let sent = 0;
+    const { guard, events } = setup({
+      allow,
+      // The real helper answers only once its time is up.
+      press: ({ signal }) =>
+        new Promise((resolve) =>
+          signal.addEventListener("abort", () => resolve(false)),
+        ),
+    });
+    await guard.observe("before");
+    await guard.before(click, noop, { sending: () => sent++ }).catch(() => {});
+    assert.equal(events.includes("press"), allow);
+    assert.equal(sent, allow ? 1 : 0);
+  }
+});

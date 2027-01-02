@@ -667,7 +667,7 @@ class Guard {
   async before(
     step,
     check,
-    { requireReview = false, background = false } = {},
+    { requireReview = false, background = false, sending } = {},
   ) {
     const { signal, observation, capture } = this;
     this.cached = null;
@@ -947,6 +947,8 @@ class Guard {
       let ok;
       const hands = this.hands();
       try {
+        // It can time out after the button was pressed.
+        sending?.();
         ok = await this.access.run("press", { ...item.target, check: verify });
       } finally {
         finished = true;

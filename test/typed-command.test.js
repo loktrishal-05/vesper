@@ -1046,3 +1046,181 @@ for (const platform of ["darwin", "win32", "linux"]) {
     },
   );
 }
+
+test("Try again doesn’t repeat input that may have been sent", async (t) => {
+  const presses = [];
+  const asked = [];
+  let sending = true;
+  class Client {
+    constructor(_, callbacks) {
+      this.callbacks = callbacks;
+      this.interrupt = callbacks.cancel;
+    }
+    async ask(text) {
+      asked.push(text);
+      if (asked.length === 1 && sending)
+        await this.callbacks.act([{ action: "press", text: "tab" }], true);
+      if (asked.length === 2 && sending)
+        await assert.rejects(
+          this.callbacks.act([{ action: "press", text: "tab" }], true),
+          /only checks/,
+        );
+      // The request fails after the step, as a lost connection would.
+      this.callbacks.error("The model sent an invalid response.");
+    }
+    close() {}
+  }
+  const submit = loadCommand(
+    t,
+    Client,
+    {
+      active: () => 1,
+      typing: () => false,
+      pressing: () => false,
+      press: (key) => presses.push(key),
+    },
+    () => ({ x: 0, y: 0 }),
+  );
+  t.after(submit.stop);
+  await submit({}, "Fill in this form");
+  assert.deepEqual(presses, ["tab"]);
+  assert.equal(submit.last().notice.right.act, "retry");
+  await submit.next("retry");
+  assert.match(asked[1], /without taking any action/);
+  // Asking again still only looks.
+  await submit.next("retry");
+  assert.match(asked[2], /without taking any action/);
+  assert.deepEqual(presses, ["tab"]);
+
+  // Nothing was sent this time, so the same words run again.
+  sending = false;
+  asked.length = 0;
+  await submit({}, "Describe this picture");
+  await submit.next("retry");
+  assert.deepEqual(asked, ["Describe this picture", "Describe this picture"]);
+});
+
+test("Try again doesn’t replay a local command after its input", async (t) => {
+  const presses = [];
+  const submit = loadCommand(
+    t,
+    class {},
+    {
+      active: () => 1,
+      typing: () => false,
+      pressing: () => false,
+      press: (key) => {
+        presses.push(key);
+        throw Error("The key didn’t go through.");
+      },
+    },
+    () => ({ x: 0, y: 0 }),
+  );
+  t.after(submit.stop);
+  await submit({}, "press tab");
+  assert.deepEqual(presses, ["tab"]);
+  assert.equal(submit.last().notice.right.act, "retry");
+  await submit.next("retry");
+  assert.equal(submit.last().notice.id, "unsure");
+  assert.deepEqual(presses, ["tab"]);
+});
+
+test("Try again doesn’t repeat a click, and Stop ends the check", async (t) => {
+  const clicks = [];
+  let asks = 0;
+  let turn;
+  class Client {
+    constructor(_, callbacks) {
+      this.callbacks = callbacks;
+      this.interrupt = callbacks.cancel;
+    }
+    async ask() {
+      if (++asks === 2) {
+        turn = this.callbacks;
+        return new Promise(() => {});
+      }
+      await this.callbacks.act([{ action: "click", x: 500, y: 500 }], true);
+      this.callbacks.error("The model sent an invalid response.");
+    }
+    close() {}
+  }
+  const submit = loadCommand(
+    t,
+    Client,
+    {
+      active: () => 1,
+      typing: () => false,
+      pressing: () => false,
+      move: () => {},
+      click: () => clicks.push("click"),
+    },
+    () => ({ x: 0, y: 0 }),
+    { approve: async () => true },
+  );
+  t.after(submit.stop);
+  await submit({}, "Click the button");
+  assert.deepEqual(clicks, ["click"]);
+  assert.equal(submit.last().notice.right.act, "retry");
+  submit.next("retry");
+  await tick();
+  assert.equal(asks, 2);
+  submit.stop();
+  await assert.rejects(turn.act([{ action: "click", x: 500, y: 500 }], true));
+  assert.deepEqual(clicks, ["click"]);
+});
+
+test("Carry on doesn’t replay a local command after its input", async (t) => {
+  const presses = [];
+  const submit = loadCommand(
+    t,
+    class {},
+    {
+      active: () => 1,
+      typing: () => false,
+      pressing: () => false,
+      press: (key) => presses.push(key),
+    },
+    () => ({ x: 0, y: 0 }),
+  );
+  t.after(submit.stop);
+  await submit({}, "press tab");
+  await submit.next("carry");
+  assert.equal(submit.last().notice.id, "unsure");
+  assert.deepEqual(presses, ["tab"]);
+});
+
+test("a declined step still needs approval after Try again", async (t) => {
+  const presses = [];
+  let reviews = 0;
+  class Client {
+    constructor(_, callbacks) {
+      this.callbacks = callbacks;
+      this.interrupt = callbacks.cancel;
+    }
+    async ask() {
+      await this.callbacks
+        .act([{ action: "press", text: "enter", effect: "send" }], true)
+        .catch(() => {});
+      this.callbacks.error("The model sent an invalid response.");
+    }
+    close() {}
+  }
+  const submit = loadCommand(
+    t,
+    Client,
+    {
+      active: () => 1,
+      typing: () => false,
+      pressing: () => false,
+      press: (key) => presses.push(key),
+    },
+    () => ({ x: 0, y: 0 }),
+    { approve: async () => (reviews++, false) },
+  );
+  t.after(submit.stop);
+  await submit({}, "Send the message");
+  assert.equal(reviews, 1);
+  await submit.next("retry");
+  assert.equal(reviews, 2);
+  assert.deepEqual(presses, []);
+});

@@ -312,6 +312,10 @@ function rememberRequest(text) {
     number: numberCommand(text, numbers.active, config.language),
   };
 }
+// Input may have reached the desktop, so these words must not run again.
+const sent = () => {
+  if (request) request.sent = true;
+};
 const paused = (message) => ({
   title: tr("Paused"),
   text: message.replace(/^[^·]+· /, ""),
@@ -2346,6 +2350,7 @@ function programInFront(expected) {
 // the receiving app. Don't take a screenshot to confirm a local command.
 async function openLocal(name, signal) {
   const expected = await openProgram(name);
+  sent();
   signal.throwIfAborted();
   // Give a cold start a moment. Only re-read the app in front, never launch
   // again or send input to find out whether the handoff worked.
@@ -2786,6 +2791,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       : await guard.before(s, check, {
           requireReview: !!resolveStep,
           background,
+          sending: sent,
         });
     if (token !== epoch) throw Error("Cancelled");
     if (windowOnly.active && a === "click" && !before.pressed)
@@ -2822,6 +2828,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       const double = a === "double_click" ? 2 : 1;
       // Windows tells that a button went down, not how often.
       starts({ clicks: mac ? double : 1 });
+      sent();
       await driver.click(place, a === "right_click" ? "right" : "left", double);
       hand.at = performance.now();
       // Look once, so the next press counts by itself.
@@ -2902,6 +2909,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
         continue;
       }
       const expected = await openProgram(s.text);
+      sent();
       returned = null;
       if (expected) {
         atApp = () => programInFront(expected);
@@ -2941,7 +2949,10 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       const send = (place) => {
         checkCapture?.();
         checkDisplay();
-        if (a === "scroll") return driver.scroll(s.dy);
+        if (a === "scroll") {
+          sent();
+          return driver.scroll(s.dy);
+        }
         tapPointer();
         return clicking(place);
       };
@@ -3021,6 +3032,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       }
       if (a === "scroll") {
         await check();
+        sent();
         await driver.scroll(s.dy);
       }
       // It arrived. Where the mouse goes now makes no difference to it.
@@ -3029,6 +3041,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     }
     if (a === "press") {
       await checkKeys();
+      sent();
       // Otherwise our global stop shortcut intercepts Escape before it
       // reaches the active app (e.g. leaving a text box in Excalidraw).
       const sendEscape =
@@ -3041,6 +3054,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
         if (sendEscape && token === epoch && (busy || voice)) watchEscape();
       }
     }
+    if (a === "type") sent();
     if (a === "type" && driver.gnome && !(await driver.typable(s.text)))
       // Terminals paste from the selection, other apps from the clipboard.
       await paste(s.text, {
@@ -3678,6 +3692,7 @@ async function waylandCommand(event, input) {
     } else {
       if (previous?.error) throw previous.error;
       if (!previous) throw Error("Focus a window before opening Opensky.");
+      sent();
       await wayland.send(step, previous, guard.signal, () => {
         if (!bar.isFocused() || !previous)
           throw Error("Paused · The target changed. Ask again.");
@@ -4015,6 +4030,7 @@ ipcMain.on("next", (event, act, updateRequest) => {
   // A live conversation has no words to repeat.
   if (!request) return ui("listen");
   const { text, number } = request;
+  if (act === "retry" && request.sent) request.inspect = true;
   if (request.inspect) {
     // Look again is a read-only turn. Never replay a workflow or numbered
     // choice, even if the request was originally routed locally.
@@ -4024,8 +4040,11 @@ ipcMain.on("next", (event, act, updateRequest) => {
       browserCommand(text) ||
       desktopCommand(text) ||
       shortcuts.match(text, config.language)
-    )
+    ) {
+      // A local command can't be checked by looking. Say so and stop there.
+      if (request.sent) end("notice", unsure(tr, undefined, false));
       return;
+    }
     request.readOnly = true;
     return run(
       "Check the visible result of this request. Describe what you can verify without taking any action: " +
@@ -4036,6 +4055,8 @@ ipcMain.on("next", (event, act, updateRequest) => {
     number !== undefined ||
     shortcuts.match(text, config.language) ||
     isWorkflow(text);
+  // Carry on would start a local command over, steps that ran included.
+  if (local && request.sent) return end("notice", unsure(tr, undefined, false));
   return run(
     act === "retry" || local
       ? text
