@@ -541,3 +541,37 @@ test("open still rejects web addresses and anything unlisted", () => {
       text,
     );
 });
+
+test("everyday open and close-tab requests stay on this computer", () => {
+  const { local } = require("../app/commands");
+  const open = (text) => ({ action: "open", text });
+  for (const [said, name] of [
+    ["launch notepad", "notepad"],
+    ["Open note pad.", "notepad"],
+    ["open notepad for me", "notepad"],
+    ["okay, open notepad", "notepad"],
+    ["open notepad now", "notepad"],
+    ["could you open the calculator application", "calculator"],
+  ])
+    assert.deepEqual(local(said, "en", "win32"), open(name), said);
+  for (const said of [
+    "close tab",
+    "Close this tab.",
+    "can you close the current tab",
+  ])
+    assert.deepEqual(
+      local(said, "en", "win32"),
+      { action: "press", text: "primary+w" },
+      said,
+    );
+  // Anything that names another target or adds a step still goes to the AI.
+  for (const said of [
+    "close notepad",
+    "close the window",
+    "close all tabs",
+    "don't close this tab",
+    "launch notepad and type hello",
+    "open the quarterly report for me",
+  ])
+    assert.ok(!local(said, "en", "win32"), said);
+});

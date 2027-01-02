@@ -1100,3 +1100,12 @@ test("ChatGPT routes numbered Whisper commands locally", async () => {
   assert.deepEqual(events, ["Local: Show numbers"]);
   assert(!bot.server.messages.some((m) => m.method === "turn/start"));
 });
+
+for (const said of ["Close this tab.", "Launch notepad."])
+  test(`ChatGPT runs a spoken “${said}” without a model turn`, async () => {
+    const { bot, events } = withWhisper(() => said);
+    await bot.ask(null, "data:audio/wav;base64,AQ==");
+    assert(!bot.server.messages.some((m) => m.method === "turn/start"));
+    assert.equal(events.filter(Array.isArray).length, 1);
+    assert(!events.includes("frame"));
+  });

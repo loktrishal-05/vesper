@@ -40,6 +40,8 @@ const aliases = {
   "system settings": "settings",
   "system preferences": "settings",
   "photo booth": "camera",
+  // How speech recognition often writes it.
+  "note pad": "notepad",
   "apple music": "music",
 };
 // "Chrome", "Google Chrome.app" and "Safari" mean listed programs.
@@ -185,9 +187,12 @@ function local(input, language, platform = process.platform) {
     if (arrow) return { action: "press", text: arrows[arrow[1]] };
   }
   const text = spoken(input);
-  // "Open up Safari", "open the calculator app" and "open my pictures folder".
+  // "Open up Safari", "launch the calculator app" and "open my pictures folder".
+  // Only a listed name can match, so the filler around it adds no other action.
   const open =
-    /^open (?:up )?(?:(?:my|the) )?([a-z ]+?)(?: (app|folder))?$/.exec(text);
+    /^(?:ok(?:ay)?,? )?(?:(?:can|could) you )?(?:open|launch) (?:up )?(?:(?:my|the) )?([a-z ]+?)(?: (app|application|folder))?(?: for me| now)?$/.exec(
+      text,
+    );
   if (open) {
     const name = appName(open[1]);
     const kind = open[2];

@@ -372,7 +372,12 @@ class Subscription {
       }
       // Only an exact built-in screenshot command matches here. Keep both the
       // transcript and the image local, with the usual clipboard review.
-      if (navigation(step) || step?.action === "copy_region") {
+      // Closing a tab keeps the longer pause, but needs no model either.
+      if (
+        navigation(step) ||
+        step?.action === "copy_region" ||
+        step?.text === "primary+w"
+      ) {
         const result = await this.act(validate([step]), true);
         if (this.closed || g !== this.generation) return;
         this.shortcuts.completed(step);

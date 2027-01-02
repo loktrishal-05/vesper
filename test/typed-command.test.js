@@ -1224,3 +1224,27 @@ test("a declined step still needs approval after Try again", async (t) => {
   assert.equal(reviews, 2);
   assert.deepEqual(presses, []);
 });
+
+test("simple open and close-tab requests never reach the AI", async (t) => {
+  const inputs = [];
+  class Client {
+    constructor() {
+      assert.fail("A built-in command asked the AI");
+    }
+  }
+  const submit = loadCommand(
+    t,
+    Client,
+    {
+      active: () => 1,
+      typing: () => false,
+      pressing: () => false,
+      press: (key) => inputs.push(key),
+    },
+    () => ({ x: 0, y: 0 }),
+  );
+  t.after(submit.stop);
+  await submit({}, "close this tab");
+  assert.deepEqual(inputs, ["primary+w"]);
+  assert.equal(submit.last().text, "Done");
+});

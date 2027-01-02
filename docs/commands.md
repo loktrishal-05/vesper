@@ -107,7 +107,8 @@ Check the steps below the bar. You can edit the whole command before you save it
 | --- | --- |
 | `open browser` · `open chrome` · `open files` | Launch the configured browser, Chrome or the file manager. On Windows, Opensky checks Chrome’s standard system and per-user install folders. Linux uses Chromium for `open chrome`. |
 | `open calculator` · `open calendar` · `open notes` | Open the corresponding app if installed. See the [Mac and Windows list](../app/commands.js) or [Linux list](../app/linux.js). |
-| `open safari` · `open finder` · `open up the calculator app` | Common names such as Safari, Finder, File Explorer, Google Chrome and System Settings map to the entries above. `open up` and a trailing `app` are optional. |
+| `open safari` · `open finder` · `open up the calculator app` | Common names such as Safari, Finder, File Explorer, Google Chrome and System Settings map to the entries above. `open up` and a trailing `app` or `application` are optional. |
+| `launch notepad` · `okay, open notepad for me` · `could you open chrome now` | `launch` works like `open`. A leading `okay` and a trailing `for me` or `now` are ignored. |
 | `open edge` · `open word` · `open excel` · `open vs code` | On Windows, Opensky looks in the standard install folders for Edge, Office 16 or Microsoft 365, and VS Code. |
 | `open whatsapp` · `open teams` | On Windows, Opensky opens the packaged version registered for your account. |
 | `open downloads` · `open my pictures folder` | Open a standard folder in the system file manager. Desktop, Documents and Videos also work. The command accepts only these five folder names. |
@@ -132,6 +133,7 @@ Check the steps below the bar. You can edit the whole command before you save it
 | --- | --- |
 | `new tab` · `reopen closed tab` | Open a tab or restore the most recently closed one. |
 | `next tab` · `previous tab` · `switch to tab 3` · `last tab` | Change tabs. Numbers 1–8 select a position. Most browsers use 9 for the last tab. |
+| `close tab` · `close this tab` · `close the current tab` | Send Command+W on Mac or Ctrl+W elsewhere to the app in front. Apps without tabs can close the window or document instead. |
 | `go back` · `go forward` | Use the browser history. |
 | `address bar` · `find on page` | Focus the location field or search within the page. |
 | `zoom in` · `zoom out` · `reset zoom` | Change the page scale or return to the default. |

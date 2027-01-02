@@ -478,9 +478,9 @@ Opensky understands many short requests by itself. They run at once, don’t nee
 
 | For | Try |
 | --- | --- |
-| Apps and folders | `open calculator`, `open browser`, `open downloads` |
+| Apps and folders | `open calculator`, `launch notepad`, `open downloads` |
 | Moving around | `scroll down`, `a little more`, `scroll to the top`, `switch apps` |
-| Browsers | `new tab`, `next tab`, `find on page`, `zoom in`, `go back` |
+| Browsers | `new tab`, `close tab`, `next tab`, `find on page`, `go back` |
 | Text | `select all`, `copy selection`, `bold the selection`, `type Hello` |
 | Clicking | `click`, `double click`, `right click`, where your mouse is |
 | The screen | `screenshot`, `record 3`, `label Look here` |
