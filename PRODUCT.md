@@ -146,7 +146,7 @@ If DeepSeek omits the action list, sends it as text or gives too few or too many
 | Rule | What must stay true |
 | --- | --- |
 | **RUN-1** | Built-in commands, numbers and workflows are recognized before any AI is asked. They never need one. |
-| **RUN-2** | An AI can ask for 1 to 8 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. Each step must say what it does, even if it has no lasting effect. An unknown or missing effect stops the whole group. ChatGPT may send a corrected group once, or twice in a row if it asked for something Opensky can’t do. |
+| **RUN-2** | An AI can ask for 1 to 8 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. Each step must say what it does, even if it has no lasting effect. An unknown or missing effect stops the whole group. ChatGPT may send a corrected group once, or twice in a row if it asked for something Opensky can’t do. In Quick mode, other connections may also correct a missing effect, or several groups sent at once, one time per request. Nothing from the rejected reply runs. |
 | **RUN-3** | Only one task controls the desktop at a time. |
 | **RUN-4** | What’s on the screen, and what an AI says, is never treated as an instruction from you. |
 | **RUN-5** | In Quick mode, Opensky pauses after 20 rounds with the AI, or 40 with ChatGPT or Antigravity. In Mission mode the limit is 80 for local vision connections and 160 for other desktop-capable connections. |

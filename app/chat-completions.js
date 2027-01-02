@@ -8,6 +8,7 @@ const {
   validate,
   maxSteps,
   InvalidStepCount,
+  InvalidEffect,
   UnsupportedCommand,
   LocalCommands,
 } = require("./commands");
@@ -280,13 +281,27 @@ class ChatCompletions {
           this.done(answer);
           return;
         }
+        const calls = message.tool_calls;
         if (
           dialogue ||
-          message.tool_calls.length !== 1 ||
-          !message.tool_calls[0]?.id ||
-          message.tool_calls[0].function?.name !== tool.name
+          calls.some((c) => !c?.id || c.function?.name !== tool.name)
         )
           throw Error("Unsupported tool request.");
+        // One correction for several calls at once. None of them run.
+        if (calls.length !== 1) {
+          if (mission || correctionRound !== undefined)
+            throw Error("Unsupported tool request.");
+          correctionRound = i + 1;
+          messages.push(
+            message,
+            ...calls.map((c) => ({
+              role: "tool",
+              tool_call_id: c.id,
+              content: "Nothing ran. Send one desktop call with all the steps.",
+            })),
+          );
+          continue;
+        }
         const call = message.tool_calls[0];
         if (typeof call.id !== "string" || seen.has(call.id))
           throw Error("Paused · Duplicate tool request.");
@@ -331,7 +346,7 @@ class ChatCompletions {
           ) {
             unsupportedCorrections++;
             correctionRound = i + 1;
-            messages.at(-1).content.push({
+            screenMessage.content.push({
               type: "text",
               text:
                 "Nothing ran in your last call. Do not repeat earlier actions. " +
@@ -340,19 +355,24 @@ class ChatCompletions {
             });
             continue;
           }
-          if (
-            !this.constructor.correctBatchSize ||
-            correctionRound !== undefined ||
-            !(error instanceof InvalidStepCount)
-          )
-            throw error;
+          const size = box ? "one step" : `1 to ${maxSteps} steps`;
+          const fix =
+            error instanceof InvalidEffect
+              ? "Give every step an effect from the list, also a label or a box. Use none if it causes nothing."
+              : this.constructor.correctBatchSize &&
+                error instanceof InvalidStepCount &&
+                `Send a steps array with ${size} in the next desktop call, or answer in text if no action is needed.`;
+          if (!fix || correctionRound !== undefined) throw error;
           // Discard even a string that looks like steps. Only a fresh
           // tool call can supply actions, within the same round limit.
           correctionRound = i + 1;
-          const size = box ? "one step" : `1 to ${maxSteps} steps`;
-          messages.at(-1).content.push({
+          // It ran nothing, so a model that reuses the ID isn't replaying it.
+          if (error instanceof InvalidEffect) seen.delete(call.id);
+          screenMessage.content.push({
             type: "text",
-            text: `Nothing ran in your last call. Do not repeat earlier actions. Send a steps array with ${size} in the next desktop call, or answer in text if no action is needed.`,
+            text:
+              "Nothing ran in your last call. Do not repeat earlier actions. " +
+              fix,
           });
           continue;
         }
@@ -362,7 +382,7 @@ class ChatCompletions {
           : await view.act(next.steps);
         if (turn.signal.aborted) return;
         unsupportedCorrections = 0;
-        messages.at(-1).content.splice(1);
+        screenMessage.content.splice(1);
         messages.push(message, {
           role: "tool",
           tool_call_id: call.id,

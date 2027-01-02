@@ -417,3 +417,57 @@ test("a server's own error never blames the model", async () => {
     assert.deepEqual([calls, errors], [1, [message]]);
   }
 });
+
+const desktopCall = (id, step) => ({
+  id,
+  type: "function",
+  function: { name: "desktop", arguments: JSON.stringify({ steps: [step] }) },
+});
+const reply = (...calls) =>
+  Response.json({
+    choices: [{ message: { role: "assistant", tool_calls: calls } }],
+  });
+const press = { action: "press", text: "tab" };
+const good = { ...press, effect: "none" };
+
+for (const [name, bad, said] of [
+  ["a missing effect", [desktopCall("a", press)], /every step an effect/],
+  [
+    "two desktop calls at once",
+    [desktopCall("a", good), desktopCall("b", good)],
+    /one desktop call/,
+  ],
+])
+  test(`Quick mode asks again after ${name}, and nothing runs first`, async () => {
+    const errors = [],
+      actions = [],
+      answers = [],
+      sent = [];
+    const client = makeClient(async (_, { body }) => {
+      sent.push(JSON.parse(body).messages);
+      if (sent.length === 1) return reply(...bad);
+      if (sent.length === 2) {
+        assert.deepEqual(actions, []);
+        return reply(desktopCall("c", good));
+      }
+      return Response.json({ choices: [{ message: { content: "Done" } }] });
+    }, errors);
+    client.act = async (steps) => void actions.push(steps);
+    client.done = (text) => answers.push(text);
+    await client.ask("Press tab");
+    assert.deepEqual(errors, []);
+    assert.match(JSON.stringify(sent[1]), said);
+    assert.deepEqual(actions, [[good]]);
+    assert.deepEqual(answers, ["Done"]);
+  });
+
+test("Quick mode corrects a bad reply only once", async () => {
+  const errors = [];
+  let calls = 0;
+  await makeClient(
+    async () => reply(desktopCall("x" + ++calls, press)),
+    errors,
+  ).ask("Press tab");
+  assert.equal(calls, 2);
+  assert.deepEqual(errors, ["The model sent an invalid response."]);
+});
