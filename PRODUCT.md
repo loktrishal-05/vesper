@@ -153,6 +153,8 @@ If DeepSeek omits the action list, sends it as text or gives too few or too many
 | **RUN-6** | When it isn’t listening, Opensky closes the connection to the AI 90 seconds after your last request. ChatGPT and Antigravity run through a program on your computer that takes seconds to start, so they stay for 10 minutes. The screen is released right away. |
 | **RUN-7** | Mission mode asks the selected AI to track the whole goal, inspect results and try another route after a failed step. If a plan is rejected before it can send input, ChatGPT, Antigravity and the API chat connections can correct it once on the same picture, with the original target checks. A completion claim needs a new screen capture with no input and specific visual evidence. If the AI changes existing completion checks, it must verify them against another capture. Mission can report a blocker, and still stops for takeover, denied approval or an unsafe target. |
 | **RUN-8** | Antigravity receives a reminder of the current request as it works. If it finishes a reply in an unreadable format, Opensky can ask for one replacement per request without sending another picture. An unfinished reply or one that tries to use an Antigravity tool never supplies actions. The replacement goes through the usual action checks. |
+| **RUN-9** | If ChatGPT sends nothing for two minutes while no step is in progress, the request ends with an error. Waiting for your approval never counts. |
+| **RUN-10** | After a pause in Mission mode, **Carry on** sends the AI its earlier completion checks and plan, marked as its own notes. They’re kept in memory only, and a new request drops them. |
 
 **Code and tests.** [main.js](app/main.js) decides what happens and carries out each step. [commands.js](app/commands.js) recognizes commands and checks every batch. Tests: [core](test/core.test.js), [typed command](test/typed-command.test.js), [chat completions](test/chat-completions.test.js). [check-understanding.js](scripts/check-understanding.js) gives a real AI everyday tasks in stand-in apps.
 
@@ -1108,6 +1110,7 @@ Opensky keeps these in its own folder.
 | --- | --- |
 | `preferences.json` | Your settings and instructions as plain text, and your keys, encrypted. Changes are written to a private temporary file in the same folder before replacing the saved copy. A failed write leaves the previous settings intact. |
 | `workflows.json` | Your workflows, as plain text |
+| `timings.log` | How long each part of a ChatGPT request took, and how many steps it had. Never words, pictures or app names. It starts over at 100 KB and is never sent anywhere |
 | `models/` | The private AI, if you downloaded it |
 | `connector/` | Codex and its desktop tool host for ChatGPT. If an older copy lacks the host, choose ChatGPT in setup to add it from the verified package. |
 | `antigravity/` | The instructions for the agent without tools |

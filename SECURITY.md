@@ -94,6 +94,8 @@ The action binding stays in memory. A new observation, a cancelled request or a 
 
 [Saved workflows](docs/commands.md#save-and-replay-a-workflow) store names and command templates in plain text in the app data directory. Only save templates you trust. Enter private values at replay time, and stop any live audio or video sharing first. Opensky keeps recognized workflow requests from the bar and local Whisper out of model conversations. Sensitive steps still require approval even if you have reduced prompts for model actions.
 
+For each ChatGPT request, Opensky adds one line to `timings.log` in the app data directory: the time, whether it finished, how long each part took and how many steps it had. It holds no words, pictures or app names, starts over at 100 KB and is never sent anywhere.
+
 [Learning a workflow](docs/commands.md#learn-a-workflow) is opt-in and starts from the bar. It closes live sharing. Ordinary AI requests during learning can still send their usual content to the chosen service. The draft holds only the name you gave it and supported action templates in memory. No listener records your keystrokes. Text and click targets become inputs. The draft excludes screenshots, positions, labels, requests and model replies. Review and correction stay local even if you remove the command prefix. Check any literal labels you add before saving. Stop discards the draft.
 
 Workflows with explicit control states use versioned templates. Existing lists keep their literal labels. A missing or ambiguous state stops a required check. A failed check cannot undo steps already completed.

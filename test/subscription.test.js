@@ -1109,3 +1109,60 @@ for (const said of ["Close this tab.", "Launch notepad."])
     assert.equal(events.filter(Array.isArray).length, 1);
     assert(!events.includes("frame"));
   });
+
+test("ChatGPT reports how long each part took, and nothing else", async () => {
+  const lines = [];
+  const { bot } = client(Mock, { timed: (line) => lines.push(line) });
+  await bot.ask("private words");
+  const event = (method, params) =>
+    bot.receive({
+      id: method === "item/tool/call" ? 1 : undefined,
+      method,
+      params: { threadId: "test", turnId: "turn", ...params },
+    });
+  await event("item/tool/call", {
+    tool: "desktop",
+    arguments: { steps: [{ action: "scroll", dy: 40, effect: "none" }] },
+  });
+  await event("turn/completed", { turn: { id: "turn", status: "completed" } });
+  assert.equal(lines.length, 1);
+  assert.match(
+    lines[0],
+    /^done total=[\d.]+s connect=[\d.]+s speech=[\d.]+s screen=[\d.]+s model=[\d.]+s action=[\d.]+s steps=1$/,
+  );
+});
+
+const silent = "ChatGPT stopped responding. Try again.";
+test("a ChatGPT turn that goes silent ends with an error", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { bot, events } = client();
+  await bot.ask("hello");
+  t.mock.timers.tick(119000);
+  assert(!events.includes(silent));
+  t.mock.timers.tick(1000);
+  assert.deepEqual(events, ["frame", silent]);
+});
+test("a slow step or a stopped request never counts as silence", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const held = Promise.withResolvers();
+  const { bot, events } = client(Mock, { act: () => held.promise });
+  await bot.ask("scroll");
+  const step = bot.receive({
+    id: 1,
+    method: "item/tool/call",
+    params: {
+      threadId: "test",
+      turnId: "turn",
+      tool: "desktop",
+      arguments: { steps: [{ action: "scroll", dy: 40, effect: "none" }] },
+    },
+  });
+  // An approval can wait as long as the person needs.
+  t.mock.timers.tick(600000);
+  assert(!events.includes(silent));
+  held.resolve();
+  await step;
+  bot.interrupt();
+  t.mock.timers.tick(600000);
+  assert(!events.includes(silent));
+});

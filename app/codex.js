@@ -228,12 +228,23 @@ function correction(steps, error, { view }) {
 const codeInstructions = `
 If you call desktop from code, make one call per script and always show its whole result, exactly like this: const r = await tools.desktop({ steps: [ … ] }); for (const line of String(r).split("\\n")) line.startsWith("data:image/") ? image(line) : text(line);`;
 
+// A turn that says nothing for this long isn't coming back.
+const silence = 120000;
+
 // A form takes a round for every button. Twenty ended ordinary tasks early.
 const maxRounds = 40;
 
 class Subscription {
   constructor(_, callbacks, Transport = Server) {
     Object.assign(this, callbacks);
+    if (this.timed)
+      for (const name of ["done", "error"]) {
+        const tell = this[name];
+        this[name] = (...args) => {
+          this.report(name === "done" ? "done" : "failed");
+          return tell?.(...args);
+        };
+      }
     this.generation = 0;
     this.rate = this.localVoice ? 16000 : 24000;
     this.server = new Transport();
@@ -322,6 +333,34 @@ class Subscription {
     });
     this.threadId = thread.id;
   }
+  // Adds up where a request's time goes. Durations only, never its content.
+  async time(part, work) {
+    const spent = this.spent;
+    const from = performance.now();
+    try {
+      return await work;
+    } finally {
+      if (spent) spent[part] += performance.now() - from;
+    }
+  }
+  report(outcome) {
+    const spent = this.spent;
+    this.spent = null;
+    if (!spent) return;
+    const { start, steps, ...parts } = spent;
+    const total = performance.now() - start;
+    // The model gets the rest: its own thinking and the trip there and back.
+    const rest = Object.values(parts).reduce((left, ms) => left - ms, total);
+    const { connect, speech, screen, action } = parts;
+    const times = { total, connect, speech, screen, model: rest, action };
+    this.timed(
+      outcome +
+        Object.entries(times)
+          .map(([name, ms]) => ` ${name}=${(ms / 1000).toFixed(1)}s`)
+          .join("") +
+        ` steps=${steps}`,
+    );
+  }
   async voiceReady() {
     await this.ready;
     if (this.localVoice) return ready("whisper", this.request);
@@ -343,15 +382,22 @@ class Subscription {
         : null;
     if (turnController) this.voiceTurn = turnController;
     if (!this.threadId) this.status("Connecting to ChatGPT…");
-    await this.ready;
+    this.spent = {
+      start: performance.now(),
+      connect: 0,
+      speech: 0,
+      screen: 0,
+      action: 0,
+      steps: 0,
+    };
+    await this.time("connect", this.ready);
     if (this.closed || g !== this.generation) return;
     this.arm();
     if (turnController) {
       this.status("Transcribing locally…");
-      text = await this.speech.transcript(
-        audio,
-        turnController.signal,
-        pending,
+      text = await this.time(
+        "speech",
+        this.speech.transcript(audio, turnController.signal, pending),
       );
       if (this.closed || g !== this.generation) return;
       this.voiceTurn = null;
@@ -392,7 +438,10 @@ class Subscription {
     }
     this.status("Looking…");
     const view = new View(this);
-    const shot = await view.read(() => !this.closed && g === this.generation);
+    const shot = await this.time(
+      "screen",
+      view.read(() => !this.closed && g === this.generation),
+    );
     if (this.closed || g !== this.generation) return;
     const { image: url, hint } = shot;
     const mission = Mission.start(this, text, "codex");
@@ -431,8 +480,28 @@ class Subscription {
       reply: "",
       seen: null,
     });
+    this.watch();
   }
-  async receive({ id, method, params: p }) {
+  // Only the wait for ChatGPT counts. A step in progress, which includes an
+  // approval, can take as long as it needs.
+  watch() {
+    clearTimeout(this.stall);
+    if (!this.current || this.current.pending) return;
+    this.stall = setTimeout(
+      () => this.fail("ChatGPT stopped responding. Try again."),
+      silence,
+    );
+    this.stall.unref?.();
+  }
+  async receive(msg) {
+    clearTimeout(this.stall);
+    try {
+      await this.handle(msg);
+    } finally {
+      this.watch();
+    }
+  }
+  async handle({ id, method, params: p }) {
     const active = this.current;
     if (
       !active ||
@@ -453,13 +522,14 @@ class Subscription {
       )
         throw Error("Paused. Ask to continue.");
       const steps = p.arguments?.steps;
+      if (this.spent) this.spent.steps++;
       // Keep the turn blocked if validation fails. Another event can
       // arrive before the transport handles the rejected promise.
       active.pending = true;
       if (active.mission) {
-        const result = await active.view.missionCall(
-          active.mission,
-          p.arguments,
+        const result = await this.time(
+          "action",
+          active.view.missionCall(active.mission, p.arguments),
         );
         if (this.current !== active) return;
         if (result.done) {
@@ -495,10 +565,13 @@ class Subscription {
         }
         active.reusedView = false;
         this.arm();
-        const shot = await active.view.read(
-          () => this.current === active,
-          result.box,
-          result.verify,
+        const shot = await this.time(
+          "screen",
+          active.view.read(
+            () => this.current === active,
+            result.box,
+            result.verify,
+          ),
         );
         if (this.current !== active) return;
         active.mission.observe(shot.image, this.displayVersion?.());
@@ -551,7 +624,7 @@ class Subscription {
         box = next.box;
         result = box
           ? "Read only. No input sent."
-          : await active.view.act(next.steps);
+          : await this.time("action", active.view.act(next.steps));
         active.unsupported = 0;
       } catch (e) {
         if (this.current !== active) return;
@@ -559,7 +632,10 @@ class Subscription {
       }
       if (this.current !== active) return;
       this.arm();
-      const shot = await active.view.read(() => this.current === active, box);
+      const shot = await this.time(
+        "screen",
+        active.view.read(() => this.current === active, box),
+      );
       if (this.current !== active) return;
       const { image: imageUrl, hint, prompt } = shot;
       const hash = frameHash(imageUrl);
@@ -623,7 +699,10 @@ class Subscription {
         const g = this.generation;
         const current = () => !this.closed && g === this.generation;
         this.arm();
-        const shot = await active.view.read(current, undefined, true);
+        const shot = await this.time(
+          "screen",
+          active.view.read(current, undefined, true),
+        );
         if (!current()) return;
         active.mission.observe(shot.image, this.displayVersion?.());
         return this.startTurn(
@@ -650,6 +729,7 @@ class Subscription {
       .catch(() => {});
   }
   interrupt() {
+    clearTimeout(this.stall);
     this.generation++;
     this.voiceTurn?.abort();
     this.voiceTurn = null;
@@ -660,6 +740,7 @@ class Subscription {
   }
   close() {
     this.closed = true;
+    clearTimeout(this.stall);
     this.generation++;
     this.voiceTurn?.abort();
     this.voiceTurn = null;

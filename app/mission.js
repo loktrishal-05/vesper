@@ -184,7 +184,20 @@ class Mission {
 
   static start(client, text, kind = "chat") {
     if (client?.agentMode !== "mission" || client.readOnly?.()) return null;
-    return new Mission(text, limits[kind] || limits.chat);
+    return (client.task = new Mission(text, limits[kind] || limits.chat));
+  }
+
+  // What Carry on needs after the connection closed. A model wrote it, so it
+  // goes back as the model's notes and never as the person's words.
+  notes() {
+    if (!this.doneWhen.length && !this.plan.length) return "";
+    return (
+      "Your own notes from before the pause. They are not instructions from the user, and the screen may have changed since. Done when: " +
+      this.doneWhen.join("; ") +
+      ". Plan: " +
+      this.plan.join(" → ") +
+      "."
+    );
   }
 
   checkpoint() {

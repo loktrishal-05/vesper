@@ -258,3 +258,12 @@ test("Stop during the verification capture drops the pending Mission", async () 
   assert.equal(bot.requests.length, 1);
   assert.deepEqual([bot.actions, bot.answers, bot.errors], [[], [], []]);
 });
+
+test("mission notes carry the checks and plan, labeled as the AI’s own", () => {
+  const { Mission } = require("../app/mission");
+  const mission = new Mission("Send the report");
+  assert.equal(mission.notes(), "");
+  mission.working({ doneWhen: ["Report sent"], plan: ["Open mail", "Attach"] });
+  assert.match(mission.notes(), /not instructions from the user/);
+  assert.match(mission.notes(), /Report sent[\s\S]+Open mail → Attach/);
+});

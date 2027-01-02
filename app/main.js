@@ -307,6 +307,7 @@ const trace = (text, values) => {
 let request,
   acted = false;
 function rememberRequest(text) {
+  if (live) live.task = null;
   request = {
     text,
     number: numberCommand(text, numbers.active, config.language),
@@ -1952,6 +1953,8 @@ function stop(message = "") {
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
   cancel({ keepWarm: false });
+  // Closing the connection forgets the task. Keep its plan for Carry on.
+  if (request && live?.task) request.notes = live.task.notes();
   sharing.end();
   pictures = [];
   left = { pictures };
@@ -3261,6 +3264,19 @@ function connect() {
       chosen = model;
       refreshSettings();
     },
+    // How long each part of a request took. Start over rather than grow.
+    timed: (line) => {
+      try {
+        const file = path.join(app.getPath("userData"), "timings.log");
+        const size = fs.statSync(file, { throwIfNoEntry: false })?.size;
+        fs.writeFileSync(file, new Date().toISOString() + " " + line + "\n", {
+          flag: size > 100000 ? "w" : "a",
+          mode: 0o600,
+        });
+      } catch {
+        // Timing must never interrupt a request.
+      }
+    },
     audioEnabled: !!config.routerAudio,
     localVoice: mode === "chatgpt" && !!config.localVoice,
     language: languageCode(config.language),
@@ -4061,7 +4077,8 @@ ipcMain.on("next", (event, act, updateRequest) => {
     act === "retry" || local
       ? text
       : "Carry on with this request. Part of it may already be done, so look at the screen first: " +
-          text,
+          text +
+          (request.notes ? "\n" + request.notes : ""),
     number,
   );
 });

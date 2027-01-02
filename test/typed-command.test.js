@@ -1248,3 +1248,31 @@ test("simple open and close-tab requests never reach the AI", async (t) => {
   assert.deepEqual(inputs, ["primary+w"]);
   assert.equal(submit.last().text, "Done");
 });
+
+test("Carry on keeps a paused task’s plan", async (t) => {
+  const asked = [];
+  class Client {
+    constructor(_, callbacks) {
+      this.callbacks = callbacks;
+      this.interrupt = callbacks.cancel;
+    }
+    async ask(text) {
+      asked.push(text);
+      if (asked.length === 1) {
+        this.task = { notes: () => "NOTES: open the form, then fill it" };
+        this.callbacks.error("Paused · The target changed. Ask again.");
+      }
+    }
+    close() {}
+  }
+  const submit = loadCommand(t, Client, {}, () => ({ x: 0, y: 0 }));
+  t.after(submit.stop);
+  await submit({}, "Fill in the form");
+  assert.equal(submit.last().notice.right.act, "carry");
+  submit.next("carry");
+  while (asked.length < 2) await tick();
+  assert.match(asked[1], /Carry on[\s\S]+Fill in the form[\s\S]+NOTES: open/);
+  // A new request starts clean.
+  await submit({}, "Something else");
+  assert.equal(asked.at(-1), "Something else");
+});
